@@ -1,0 +1,187 @@
+"""BhashaBench-Legal runner.
+
+Loads the benchmark (from the Hugging Face hub or a local JSONL/Parquet export),
+prompts a model, extracts the chosen letter and reports accuracy overall, per
+language and per subject domain.
+
+The column names below are defaults. Check them against the dataset card the
+first time the data is downloaded and override with ``ColumnMap`` if they differ.
+Only numbers produced by this runner, with the config saved next to them, are
+reported.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Callable, Iterable, Protocol
+
+from illa.evals.metrics import extract_letter, grouped_accuracy
+from illa.evals.schema import MCQItem, MCQResult
+
+HF_DATASET = "bharatgenai/BhashaBench-Legal"
+
+PROMPT = (
+    "You are answering a multiple-choice question on Indian law.\n"
+    "Question: {question}\n{options}\n"
+    "Reply with the letter of the correct option only."
+)
+
+
+@dataclass
+class ColumnMap:
+    id: str = "id"
+    question: str = "question"
+    options: tuple[str, ...] = ("option_a", "option_b", "option_c", "option_d")
+    answer: str = "correct_answer"
+    language: str = "language"
+    domain: str = "subject_domain"
+
+
+def to_items(rows: Iterable[dict], cols: ColumnMap = ColumnMap(), source: str = HF_DATASET) -> list[MCQItem]:
+    items = []
+    letters = "ABCDEFGH"
+    for i, r in enumerate(rows):
+        opts = {letters[j]: str(r[c]) for j, c in enumerate(cols.options) if r.get(c) not in (None, "")}
+        ans = str(r[cols.answer]).strip()
+        # Answers are sometimes given as the option text or as "option_b".
+        if ans.upper() not in opts:
+            for letter, text in opts.items():
+                if ans == text or ans.lower() in {f"option_{letter.lower()}", f"option {letter.lower()}"}:
+                    ans = letter
+                    break
+        items.append(
+            MCQItem(
+                id=str(r.get(cols.id, i)),
+                question=str(r[cols.question]),
+                options=opts,
+                answer=ans.upper(),
+                language=str(r.get(cols.language, "English")),
+                domain=str(r.get(cols.domain, "unknown")),
+                source=source,
+            )
+        )
+    return items
+
+
+def load_local(path: str | Path) -> list[dict]:
+    path = Path(path)
+    if path.suffix == ".parquet":
+        import pandas as pd
+
+        return pd.read_parquet(path).to_dict("records")
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def load_hf(split: str = "test", config: str | None = None) -> list[dict]:  # pragma: no cover - network
+    from datasets import load_dataset
+
+    ds = load_dataset(HF_DATASET, config, split=split)
+    return [dict(r) for r in ds]
+
+
+def format_prompt(item: MCQItem) -> str:
+    opts = "\n".join(f"{k}. {v}" for k, v in item.options.items())
+    return PROMPT.format(question=item.question, options=opts)
+
+
+class Backend(Protocol):
+    name: str
+
+    def generate(self, prompts: list[str]) -> list[str]: ...
+
+
+class EchoBackend:
+    """Always answers the same letter. A floor for sanity checks, not a model."""
+
+    def __init__(self, letter: str = "A"):
+        self.name = f"echo-{letter}"
+        self.letter = letter
+
+    def generate(self, prompts: list[str]) -> list[str]:
+        return [self.letter for _ in prompts]
+
+
+class CallableBackend:
+    def __init__(self, name: str, fn: Callable[[str], str]):
+        self.name, self.fn = name, fn
+
+    def generate(self, prompts: list[str]) -> list[str]:
+        return [self.fn(p) for p in prompts]
+
+
+class VLLMBackend:  # pragma: no cover - needs a GPU
+    """Offline vLLM generation. Optional LoRA adapter per run."""
+
+    def __init__(self, model: str, adapter: str | None = None, max_tokens: int = 16,
+                 temperature: float = 0.0, **llm_kwargs):
+        from vllm import LLM, SamplingParams
+
+        self.name = model + (f"+{adapter}" if adapter else "")
+        self.llm = LLM(model=model, enable_lora=adapter is not None, **llm_kwargs)
+        self.params = SamplingParams(max_tokens=max_tokens, temperature=temperature)
+        self.adapter = adapter
+
+    def generate(self, prompts: list[str]) -> list[str]:
+        from vllm.lora.request import LoRARequest
+
+        lora = LoRARequest("eval", 1, self.adapter) if self.adapter else None
+        msgs = [[{"role": "user", "content": p}] for p in prompts]
+        outs = self.llm.chat(msgs, self.params, lora_request=lora)
+        return [o.outputs[0].text for o in outs]
+
+
+class OpenAICompatBackend:  # pragma: no cover - network
+    """Any OpenAI-compatible server, e.g. ``vllm serve`` on a GPU box."""
+
+    def __init__(self, base_url: str, model: str, api_key: str = "EMPTY", max_tokens: int = 16):
+        import requests
+
+        self.name, self._s = model, requests.Session()
+        self.url = base_url.rstrip("/") + "/chat/completions"
+        self.model, self.max_tokens = model, max_tokens
+        self._s.headers["Authorization"] = f"Bearer {api_key}"
+
+    def generate(self, prompts: list[str]) -> list[str]:
+        out = []
+        for p in prompts:
+            r = self._s.post(self.url, json={"model": self.model, "temperature": 0,
+                                             "max_tokens": self.max_tokens,
+                                             "messages": [{"role": "user", "content": p}]}, timeout=120)
+            r.raise_for_status()
+            out.append(r.json()["choices"][0]["message"]["content"])
+        return out
+
+
+@dataclass
+class RunReport:
+    backend: str
+    n: int
+    accuracy: float
+    unparsed: int
+    by_language: dict = field(default_factory=dict)
+    by_domain: dict = field(default_factory=dict)
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), indent=2, ensure_ascii=False)
+
+
+def run(items: list[MCQItem], backend: Backend, batch_size: int = 64) -> tuple[RunReport, list[MCQResult]]:
+    results: list[MCQResult] = []
+    for i in range(0, len(items), batch_size):
+        batch = items[i:i + batch_size]
+        outs = backend.generate([format_prompt(it) for it in batch])
+        for it, out in zip(batch, outs):
+            pred = extract_letter(out, "".join(it.options))
+            results.append(MCQResult(id=it.id, predicted=pred, answer=it.answer, correct=pred == it.answer,
+                                     language=it.language, domain=it.domain, raw_output=out[:500]))
+    n = len(results)
+    report = RunReport(
+        backend=backend.name,
+        n=n,
+        accuracy=sum(r.correct for r in results) / n if n else 0.0,
+        unparsed=sum(r.predicted is None for r in results),
+        by_language=grouped_accuracy((r.language, r.correct) for r in results),
+        by_domain=grouped_accuracy((r.domain, r.correct) for r in results),
+    )
+    return report, results

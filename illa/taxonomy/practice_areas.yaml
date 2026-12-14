@@ -1,0 +1,61 @@
+# Practice areas for coverage tracking. Ordered roughly by case volume in
+# district and high courts (NJDG categories). Each area gets minimum training
+# data, statutes and eval items, and scores are reported per area.
+# Statute keys use the ids in data/law/acts.jsonl. Minimums are starting targets.
+areas:
+  - id: bail
+    name: Bail and anticipatory bail
+    statutes: ["CrPC 436", "CrPC 437", "CrPC 438", "CrPC 439", "BNSS 478", "BNSS 480", "BNSS 482", "BNSS 483"]
+    keywords: ["bail", "anticipatory bail", "regular bail", "default bail"]
+    min_eval_items: 30
+  - id: cheque_bounce
+    name: Cheque dishonour (NI Act s.138)
+    statutes: ["NI 138", "NI 139", "NI 141", "NI 143A", "NI 148"]
+    keywords: ["dishonour of cheque", "section 138", "negotiable instruments"]
+    min_eval_items: 30
+  - id: criminal_trial
+    name: Criminal trials and appeals
+    statutes: ["IPC 302", "IPC 307", "IPC 376", "BNS 103", "BNS 109", "BNS 64"]
+    keywords: ["conviction", "acquittal", "sessions trial", "criminal appeal"]
+    min_eval_items: 40
+  - id: quashing
+    name: Quashing (CrPC 482 / BNSS 528)
+    statutes: ["CrPC 482", "BNSS 528"]
+    keywords: ["quash", "inherent powers", "abuse of process"]
+    min_eval_items: 20
+  - id: matrimonial
+    name: Matrimonial, maintenance and domestic violence
+    statutes: ["IPC 498A", "BNS 85", "CrPC 125", "BNSS 144"]
+    keywords: ["maintenance", "divorce", "cruelty", "domestic violence", "custody"]
+    min_eval_items: 30
+  - id: mact
+    name: Motor accident claims
+    statutes: []
+    keywords: ["motor accident", "compensation", "claims tribunal", "MACT"]
+    min_eval_items: 20
+  - id: consumer
+    name: Consumer disputes
+    statutes: []
+    keywords: ["consumer", "deficiency in service", "consumer commission"]
+    min_eval_items: 20
+  - id: writ_service
+    name: Writs and service matters
+    statutes: ["COI 14", "COI 16", "COI 21", "COI 226", "COI 32"]
+    keywords: ["writ petition", "service", "promotion", "termination", "pension"]
+    min_eval_items: 30
+  - id: civil_property
+    name: Civil suits and property
+    statutes: []
+    keywords: ["specific performance", "injunction", "partition", "title", "possession"]
+    min_eval_items: 30
+  - id: arbitration
+    name: Arbitration
+    statutes: []
+    keywords: ["arbitral award", "section 34", "section 11", "arbitration"]
+    min_eval_items: 20
+  - id: sexual_offences
+    name: Sexual offences and POCSO (redaction mandatory)
+    statutes: ["IPC 376", "BNS 64", "POCSO 4", "POCSO 6"]
+    keywords: ["rape", "POCSO", "sexual assault", "prosecutrix"]
+    min_eval_items: 20
+    redact: true

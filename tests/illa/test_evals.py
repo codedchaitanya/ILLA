@@ -1,0 +1,75 @@
+from illa.evals import bhashabench as bb
+from illa.evals.builders.arguments import build_items, split_judgment
+from illa.evals.contamination import filter_contaminated
+from illa.evals.metrics import extract_letter, field_f1, rouge_l
+from illa.taxonomy import load_areas, tag
+
+
+def test_extract_letter():
+    assert extract_letter("B") == "B"
+    assert extract_letter("The correct answer is (C).") == "C"
+    assert extract_letter("<think>maybe A</think>Answer: D") == "D"
+    assert extract_letter("I am not sure") is None
+
+
+def test_field_f1():
+    gold = {"next_date": "2025-01-10", "orders": ["adjourned", "notice issued"]}
+    pred = {"next_date": "2025-01-10", "orders": ["adjourned"], "judge": "X"}
+    m = field_f1(pred, gold)
+    assert round(m["precision"], 3) == 0.667 and round(m["recall"], 3) == 0.667
+
+
+def test_rouge_l():
+    assert rouge_l("the cat sat", "the cat sat") == 1.0
+    assert rouge_l("", "x") == 0.0
+
+
+def test_bhashabench_runner_with_echo_backend():
+    rows = [
+        {"id": 1, "question": "Q1", "option_a": "a", "option_b": "b", "option_c": "c", "option_d": "d",
+         "correct_answer": "A", "language": "English", "subject_domain": "Criminal"},
+        {"id": 2, "question": "Q2", "option_a": "a", "option_b": "b", "option_c": "c", "option_d": "d",
+         "correct_answer": "b", "language": "Hindi", "subject_domain": "Civil"},
+    ]
+    items = bb.to_items(rows)
+    assert items[1].answer == "B"
+    report, results = bb.run(items, bb.EchoBackend("A"))
+    assert report.n == 2 and report.accuracy == 0.5 and report.unparsed == 0
+    assert report.by_language["Hindi"]["accuracy"] == 0.0
+
+
+def test_contamination_filter():
+    q = "Which section of the Bharatiya Nyaya Sanhita deals with the punishment for murder of a person"
+    train = [("t1", "Reformatted: " + q.upper() + "?"), ("t2", "An entirely different question about cheques and dishonour")]
+    clean, hits = filter_contaminated(train, [("e1", q)], n=8)
+    assert clean == ["t2"] and hits[0].eval_id == "e1"
+
+
+JUDGMENT = """1. Leave granted. This appeal arises from the conviction of the appellant.
+2. Brief facts are that on 12.03.2019 the deceased was found injured near the village well. """ + "The prosecution examined twelve witnesses and relied on the testimony of PW-3, an eye witness. " * 4 + """
+3. Learned counsel for the appellant submitted that the sole eye witness is unreliable. """ + "There are material contradictions and the recovery is doubtful under Section 27 of the Evidence Act. " * 4 + """
+4. Learned counsel for the respondent-State supported the judgment of the High Court. """ + "The eye witness is natural and the medical evidence corroborates the ocular version fully. " * 4 + """
+5. We have heard learned counsel for the parties and perused the record. """ + "The testimony of PW-3 is consistent and inspires confidence, so the appeal fails. " * 4
+
+
+def test_argument_builder_splits_sides():
+    sp = split_judgment(JUDGMENT)
+    assert sp is not None
+    assert "unreliable" in sp.side_a and "supported the judgment" in sp.side_b
+    assert sp.analysis.startswith("5. We have heard")
+    items = build_items({"id": "sc:1", "title": "A v. State", "court": "SC", "text": JUDGMENT,
+                         "provenance": {"source": "aws_sc_judgments", "license": "CC-BY-4.0",
+                                        "attribution": "x"}})
+    assert len(items) == 2
+    assert items[0].opposing_arguments == items[1].reference_arguments
+
+
+def test_argument_builder_skips_unsplittable():
+    assert build_items({"id": "x", "text": "Short order. Adjourned."}) == []
+
+
+def test_taxonomy():
+    areas = load_areas()
+    assert any(a.id == "cheque_bounce" for a in areas)
+    t = tag("Complaint for dishonour of cheque under section 138 of the negotiable instruments act.")
+    assert "cheque_bounce" in t

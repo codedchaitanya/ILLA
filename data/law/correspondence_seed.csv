@@ -1,0 +1,39 @@
+old_act,old_section,new_act,new_section,relation,note,verified,source
+IPC,34,BNS,3(5),equivalent,common intention,false,seed - replace with official MHA table
+IPC,120B,BNS,61(2),equivalent,criminal conspiracy,false,seed - replace with official MHA table
+IPC,124A,BNS,152,no_equivalent,sedition omitted; s.152 is a differently worded offence,false,seed - replace with official MHA table
+IPC,147,BNS,191(2),equivalent,rioting,false,seed - replace with official MHA table
+IPC,148,BNS,191(3),equivalent,rioting armed with deadly weapon,false,seed - replace with official MHA table
+IPC,149,BNS,190,equivalent,unlawful assembly common object,false,seed - replace with official MHA table
+IPC,302,BNS,103(1),equivalent,murder,false,seed - replace with official MHA table
+IPC,304,BNS,105,equivalent,culpable homicide not amounting to murder,false,seed - replace with official MHA table
+IPC,304A,BNS,106(1),modified,death by negligence; punishment changed,false,seed - replace with official MHA table
+IPC,304B,BNS,80,equivalent,dowry death,false,seed - replace with official MHA table
+IPC,306,BNS,108,equivalent,abetment of suicide,false,seed - replace with official MHA table
+IPC,307,BNS,109,equivalent,attempt to murder,false,seed - replace with official MHA table
+IPC,323,BNS,115(2),equivalent,voluntarily causing hurt,false,seed - replace with official MHA table
+IPC,354,BNS,74,equivalent,assault on woman with intent to outrage modesty,false,seed - replace with official MHA table
+IPC,354D,BNS,78,equivalent,stalking,false,seed - replace with official MHA table
+IPC,363,BNS,137(2),equivalent,kidnapping,false,seed - replace with official MHA table
+IPC,375,BNS,63,modified,rape definition,false,seed - replace with official MHA table
+IPC,376,BNS,64,equivalent,punishment for rape,false,seed - replace with official MHA table
+IPC,377,BNS,,no_equivalent,unnatural offences; no counterpart in BNS,false,seed - replace with official MHA table
+IPC,379,BNS,303(2),equivalent,theft,false,seed - replace with official MHA table
+IPC,392,BNS,309(4),equivalent,robbery,false,seed - replace with official MHA table
+IPC,395,BNS,310(2),equivalent,dacoity,false,seed - replace with official MHA table
+IPC,406,BNS,316(2),equivalent,criminal breach of trust,false,seed - replace with official MHA table
+IPC,420,BNS,318(4),equivalent,cheating and dishonestly inducing delivery of property,false,seed - replace with official MHA table
+IPC,497,BNS,,no_equivalent,adultery; struck down in 2018 and omitted,false,seed - replace with official MHA table
+IPC,498A,BNS,85,equivalent,cruelty by husband or relatives,false,seed - replace with official MHA table
+IPC,506,BNS,351(2),equivalent,criminal intimidation,false,seed - replace with official MHA table
+IPC,509,BNS,79,equivalent,word or gesture insulting modesty of woman,false,seed - replace with official MHA table
+CrPC,41A,BNSS,35(3),equivalent,notice of appearance,false,seed - replace with official MHA table
+CrPC,125,BNSS,144,equivalent,maintenance,false,seed - replace with official MHA table
+CrPC,154,BNSS,173,modified,FIR; adds e-FIR and preliminary enquiry,false,seed - replace with official MHA table
+CrPC,161,BNSS,180,equivalent,examination of witnesses by police,false,seed - replace with official MHA table
+CrPC,164,BNSS,183,equivalent,recording of confessions and statements,false,seed - replace with official MHA table
+CrPC,173,BNSS,193,modified,police report; adds timelines,false,seed - replace with official MHA table
+CrPC,313,BNSS,351,equivalent,examination of accused,false,seed - replace with official MHA table
+CrPC,438,BNSS,482,modified,anticipatory bail,false,seed - replace with official MHA table
+CrPC,439,BNSS,483,equivalent,special powers of High Court or Sessions Court regarding bail,false,seed - replace with official MHA table
+CrPC,482,BNSS,528,equivalent,inherent powers of High Court,false,seed - replace with official MHA table

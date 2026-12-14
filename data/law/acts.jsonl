@@ -1,0 +1,9 @@
+{"id": "IPC", "name": "Indian Penal Code", "year": 1860, "commenced": "1862-01-01", "repealed": "2024-07-01", "repealed_by": "BNS", "aliases": ["I.P.C.", "Penal Code", "Indian Penal Code, 1860"]}
+{"id": "CrPC", "name": "Code of Criminal Procedure", "year": 1973, "commenced": "1974-04-01", "repealed": "2024-07-01", "repealed_by": "BNSS", "aliases": ["Cr.P.C.", "CrPC", "Code of Criminal Procedure, 1973"]}
+{"id": "IEA", "name": "Indian Evidence Act", "year": 1872, "commenced": "1872-09-01", "repealed": "2024-07-01", "repealed_by": "BSA", "aliases": ["Evidence Act", "Indian Evidence Act, 1872"]}
+{"id": "BNS", "name": "Bharatiya Nyaya Sanhita", "year": 2023, "commenced": "2024-07-01", "aliases": ["Bharatiya Nyaya Sanhita, 2023"]}
+{"id": "BNSS", "name": "Bharatiya Nagarik Suraksha Sanhita", "year": 2023, "commenced": "2024-07-01", "aliases": ["Bharatiya Nagarik Suraksha Sanhita, 2023"]}
+{"id": "BSA", "name": "Bharatiya Sakshya Adhiniyam", "year": 2023, "commenced": "2024-07-01", "aliases": ["Bharatiya Sakshya Adhiniyam, 2023"]}
+{"id": "NI", "name": "Negotiable Instruments Act", "year": 1881, "commenced": "1882-03-01", "aliases": ["N.I. Act", "NI Act", "Negotiable Instruments Act, 1881"]}
+{"id": "POCSO", "name": "Protection of Children from Sexual Offences Act", "year": 2012, "commenced": "2012-11-14", "aliases": ["POCSO Act"]}
+{"id": "COI", "name": "Constitution of India", "year": 1950, "commenced": "1950-01-26", "aliases": ["Constitution"]}
