@@ -65,7 +65,7 @@ training/
   configs/               one YAML per run
 data/law/                acts, sections (9 Acts), amendments, official correspondence table, judicial events
 scripts/                 fetch_judgments, fetch_statutes, fetch_correspondence, fetch_bhashabench,
-                         build_argument_bench, run_bhashabench, check_contamination
+                         build_argument_bench, run_bhashabench, check_contamination, build_exam_mcqs
 tests/illa/              offline tests for everything above
 docker/                  API image, compose file and the vLLM launch script
 ```
@@ -127,8 +127,9 @@ python scripts/check_contamination.py --train train.jsonl --eval bench.jsonl --o
 
 ## Training data
 
-Every target is text a court or the official reporter wrote; nothing is generated and nothing is a raw
-"continue the text" target.
+Every target is text a court, the legislature or the official reporter wrote, and nothing is a raw
+"continue the text" target. The one templated task is exam_mcq (below): its questions are built from fixed
+templates, but every answer and explanation is taken from the provision text or the official table.
 
 | Task | Input | Target | Adapter |
 |---|---|---|---|
@@ -136,10 +137,32 @@ Every target is text a court or the official reporter wrote; nothing is generate
 | court_reasoning | facts + both sides' submissions | the court's analysis | litigation |
 | statute_qa | provision and date | full provision text | litigation |
 | code_mapping | old-code section | new-code section (verified rows only) | litigation |
-| exam_mcq | question | explanation, then answer (capped at 8% of the mix) | litigation |
+| exam_mcq | exam-style MCQ built from a provision or the official table | explanation quoted from the source, then answer (capped at 8% of the mix) | litigation |
 | argue | facts + side | that side's recorded submissions | arguments |
 | rebut | facts + the other side's submissions | this side's submissions | arguments |
 | hearing_update | court order | structured JSON update | hearing |
+
+## Exam questions
+
+`scripts/build_exam_mcqs.py` builds exam-style MCQs from `data/law` and drops any that overlap BhashaBench-Legal
+(question alone, or question with options). Pass its output to `build_training_data.py --extra`.
+
+```bash
+python scripts/build_exam_mcqs.py --out data/sft/exam_mcq.jsonl
+python scripts/build_training_data.py --adapter litigation --extra data/sft/exam_mcq.jsonl ... --out data/sft/litigation
+```
+
+Four kinds, each with four options and the provision's own words as the explanation: which section deals with a
+subject, what a section deals with (Acts in force: BNS, BNSS, BSA, Constitution, NI Act, POCSO), and which new
+section an IPC/CrPC/IEA section corresponds to and the reverse (verified one-to-one rows of the BPR&D table only;
+splits and merges are left out). Distractors come from the same chapter or are the numerically nearest sections.
+A build on 2026-12-16 gave 5,741 items; 10 (0.17%) overlapped BhashaBench-Legal and were dropped, leaving 5,731.
+At the 8% cap, a litigation mix built from `data/law` alone takes 386 of them.
+
+Past exam papers are not used. AIBE papers are the Bar Council of India's and CLAT papers the Consortium of
+NLUs'; the copies on Hugging Face are non-commercial (CC-BY-NC), no-derivatives (CC-BY-ND), or carry no licence,
+and none has written explanations. They also overlap the benchmark: matched by question and options, 74% of
+AIBE XVI, 54% of AIBE XVII, 45% of AIBE XVIII, 54% of AIBE XIX and 58% of CLAT 2024 UG are in BhashaBench-Legal.
 
 ## Known gaps
 
