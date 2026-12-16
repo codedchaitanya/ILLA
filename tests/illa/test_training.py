@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from illa.law.correspondence import CorrespondenceTable
+from illa.law.correspondence import DEFAULT_SEED, CorrespondenceTable
 from illa.law.store import StatuteStore
 from illa.training.builders import exams, hearings, judgments, statutes
 from illa.training.mix import build_mix
@@ -50,7 +50,7 @@ def test_statute_examples_need_full_text_and_verified_mappings():
     s.add_version({"act": "BNS", "section": "104", "title": "Title only", "valid_from": date(2024, 7, 1), "text": ""})
     exs = statutes.statute_examples(s)
     assert len(exs) == 1 and "Whoever commits murder" in exs[0].messages[-1].content
-    table = CorrespondenceTable.load()
+    table = CorrespondenceTable.load(DEFAULT_SEED)
     assert statutes.mapping_examples(table) == []  # the seed is unverified
     assert len(statutes.mapping_examples(table, include_unverified=True)) == len(table.rows)
 

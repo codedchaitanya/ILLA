@@ -1,0 +1,118 @@
+{
+  "BNS": {
+    "url": "https://bprd.mha.gov.in/uploads/pdf/COMPARISON%20SUMMARY%20BNS%20to%20IPC%20.pdf",
+    "sha256": "3ad875b6162deb9d6a722244c537b1ffa72ee20e025f08a32d272f2612cf9a25",
+    "table_rows": 534,
+    "csv_rows": 570,
+    "unreadable_rows": [],
+    "relations": {
+      "equivalent": 257,
+      "merged": 42,
+      "modified": 245,
+      "new": 22,
+      "split": 4
+    },
+    "new_sections_not_in_table": [],
+    "old_sections_not_in_table": [
+      "13",
+      "14",
+      "15",
+      "16",
+      "18",
+      "50",
+      "53A",
+      "56",
+      "58",
+      "59",
+      "61",
+      "62",
+      "124A",
+      "138A",
+      "143",
+      "153AA",
+      "161",
+      "162",
+      "163",
+      "164",
+      "165",
+      "165A",
+      "216B",
+      "226",
+      "236",
+      "264",
+      "265",
+      "266",
+      "267",
+      "309",
+      "310",
+      "311",
+      "354E",
+      "376DA",
+      "377",
+      "379A",
+      "379B",
+      "444",
+      "446",
+      "478",
+      "480",
+      "490",
+      "492",
+      "497",
+      "509A",
+      "509B"
+    ],
+    "old_sections_not_in_statute": []
+  },
+  "BNSS": {
+    "url": "https://bprd.mha.gov.in/uploads/pdf/Comparison%20summary%20BNSS%20to%20CrPC.pdf",
+    "sha256": "aa3e49147cf88141a8471a614246270ab4730cd3a4099e06de7a69792d80d33b",
+    "table_rows": 560,
+    "csv_rows": 560,
+    "unreadable_rows": [],
+    "relations": {
+      "equivalent": 303,
+      "merged": 4,
+      "modified": 237,
+      "new": 14,
+      "split": 2
+    },
+    "new_sections_not_in_table": [],
+    "old_sections_not_in_table": [
+      "8",
+      "10",
+      "16",
+      "17",
+      "18",
+      "19",
+      "27",
+      "153",
+      "355",
+      "404"
+    ],
+    "old_sections_not_in_statute": [
+      "105I"
+    ]
+  },
+  "BSA": {
+    "url": "https://bprd.mha.gov.in/uploads/pdf/Comparison%20Summary%20BSA%20to%20IEA.pdf",
+    "sha256": "7693f293acb11ae55d8787a27093c2daa23a08e1a1f5673770ac6486b7c58c87",
+    "table_rows": 194,
+    "csv_rows": 195,
+    "unreadable_rows": [],
+    "relations": {
+      "equivalent": 92,
+      "modified": 100,
+      "new": 3
+    },
+    "new_sections_not_in_table": [],
+    "old_sections_not_in_table": [
+      "2",
+      "22A",
+      "82",
+      "88",
+      "113",
+      "166"
+    ],
+    "old_sections_not_in_statute": []
+  }
+}

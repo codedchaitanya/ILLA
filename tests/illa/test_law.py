@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from illa.law.correspondence import CorrespondenceTable, Relation
+from illa.law.correspondence import DEFAULT_SEED, CorrespondenceTable, Relation
 from illa.law.date_rules import choose_codes, statute_date_for
 from illa.law.models import SectionVersion
 from illa.law.store import SectionNotFound, StatuteStore
@@ -13,7 +13,7 @@ LAW_DIR = Path(__file__).resolve().parents[2] / "data" / "law"
 
 @pytest.fixture()
 def store():
-    s = StatuteStore.from_dir(LAW_DIR)
+    s = StatuteStore.from_dir(LAW_DIR, sections=False)
     s.add_version({"act": "IPC", "section": "377", "title": "Unnatural offences", "valid_from": date(1862, 1, 1),
                    "valid_to": date(2024, 7, 1)})
     s.add_version({"act": "IPC", "section": "302", "title": "Punishment for murder", "valid_from": date(1862, 1, 1),
@@ -47,7 +47,7 @@ def test_overlapping_versions_rejected(store):
 
 
 def test_correspondence_seed():
-    t = CorrespondenceTable.load()
+    t = CorrespondenceTable.load(DEFAULT_SEED)
     assert t.display("IPC", "420") == "IPC 420 (now BNS 318(4))"
     assert "no direct equivalent" in t.display("IPC", "377")
     assert t.to_new("IPC", "377")[0].relation == Relation.NO_EQUIVALENT

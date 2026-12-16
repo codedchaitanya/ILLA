@@ -1,9 +1,13 @@
 """Old-code to new-code correspondence (IPC→BNS, CrPC→BNSS, IEA→BSA).
 
-The production table must come from the official correspondence tables
-published with the new codes (MHA / BPR&D). The CSV shipped in
-``data/law/correspondence_seed.csv`` is a hand-written seed for development:
-every row has ``verified=false`` until it is checked against the official table.
+``data/law/correspondence.csv`` is transcribed from the official BPR&D (MHA)
+correspondence tables by ``scripts/fetch_correspondence.py``; its section pairs
+are ``verified=true``. Its ``relation`` column is derived from the table's own
+comparison note (kept in ``note``), so treat it as a reading aid. Old sections
+the official table does not list are left out and reported in
+``data/law/correspondence_report.json``; lookups for them say so.
+``data/law/correspondence_seed.csv`` is the earlier hand-written seed, kept for
+tests and comparison (every row ``verified=false``).
 
 Citations shown to a lawyer always keep both sides, e.g. "IPC 420 (now BNS 318(4))",
 and say when the new provision is changed or has no equivalent.
@@ -15,7 +19,9 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-DEFAULT_SEED = Path(__file__).resolve().parents[2] / "data" / "law" / "correspondence_seed.csv"
+LAW_DIR = Path(__file__).resolve().parents[2] / "data" / "law"
+DEFAULT_SEED = LAW_DIR / "correspondence_seed.csv"
+OFFICIAL_TABLE = LAW_DIR / "correspondence.csv"
 
 
 class Relation(str, Enum):
@@ -55,12 +61,17 @@ class CorrespondenceTable:
         self._fwd: dict[tuple[str, str], list[Mapping]] = {}
         self._rev: dict[tuple[str, str], list[Mapping]] = {}
         for r in rows:
+            if not r.old_section:  # a provision new in the new code
+                continue
             self._fwd.setdefault((r.old_act.upper(), r.old_section.upper()), []).append(r)
             if r.new_act and r.new_section:
                 self._rev.setdefault((r.new_act.upper(), _base(r.new_section)), []).append(r)
 
     @classmethod
-    def load(cls, path: str | Path = DEFAULT_SEED) -> "CorrespondenceTable":
+    def load(cls, path: str | Path | None = None) -> "CorrespondenceTable":
+        """The official table if it has been built, else the seed."""
+        if path is None:
+            path = OFFICIAL_TABLE if OFFICIAL_TABLE.exists() else DEFAULT_SEED
         rows = []
         with open(path, newline="", encoding="utf-8") as f:
             for d in csv.DictReader(f):

@@ -41,7 +41,7 @@ def statute_examples(store: StatuteStore, min_text_chars: int = 80) -> list[Chat
 def mapping_examples(table: CorrespondenceTable, include_unverified: bool = False) -> list[ChatExample]:
     out = []
     for m in table.rows:
-        if not (m.verified or include_unverified):
+        if not (m.verified or include_unverified) or not m.old_section:
             continue
         if m.relation == Relation.NO_EQUIVALENT or not m.new_section:
             answer = (f"{m.old_act} section {m.old_section} has no direct equivalent in the "

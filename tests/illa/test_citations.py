@@ -32,7 +32,7 @@ def test_case_forms():
 
 
 def _store():
-    s = StatuteStore.from_dir(LAW_DIR)
+    s = StatuteStore.from_dir(LAW_DIR, sections=False)
     s.add_version({"act": "IPC", "section": "302", "valid_from": date(1862, 1, 1), "valid_to": date(2024, 7, 1)})
     s.add_version({"act": "IPC", "section": "497", "valid_from": date(1862, 1, 1), "valid_to": date(2024, 7, 1)})
     s.add_version({"act": "BNS", "section": "103", "valid_from": date(2024, 7, 1)})

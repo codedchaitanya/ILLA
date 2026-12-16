@@ -29,6 +29,9 @@ illa/                    new core library
     aws_judgments.py     Supreme Court and High Court judgments from AWS Open Data (CC-BY-4.0)
     cleaning.py          strips report page furniture; separates headnote from judgment body
     india_code.py        section parser for Act text from India Code
+    india_code_portal.py India Code portal client (indiacode.gov.in); each Act's item is pinned
+    india_code_pdf.py    India Code PDFs → body text + amendment footnotes with w.e.f. dates
+    bprd.py              official BPR&D correspondence tables (BNS/IPC, BNSS/CrPC, BSA/IEA)
   law/
     models.py            Act, SectionVersion (valid_from / valid_to), JudicialEvent
     store.py             StatuteStore.get(act, section, on_date)
@@ -60,9 +63,9 @@ illa/                    new core library
 training/
   train.py               QLoRA trainer (loss on answers only), with --dry-run
   configs/               one YAML per run
-data/law/                acts, judicial events and the correspondence seed
-scripts/                 fetch_judgments, fetch_bhashabench, build_argument_bench, run_bhashabench,
-                         check_contamination
+data/law/                acts, sections (9 Acts), amendments, official correspondence table, judicial events
+scripts/                 fetch_judgments, fetch_statutes, fetch_correspondence, fetch_bhashabench,
+                         build_argument_bench, run_bhashabench, check_contamination
 tests/illa/              offline tests for everything above
 docker/                  API image, compose file and the vLLM launch script
 ```
@@ -99,6 +102,11 @@ ILLA_LLM_URL=http://gpu-host:8000/v1 uvicorn illa.api.app:app --port 8080
 
 # sample 200 Supreme Court judgments from 2023 (needs access to *.amazonaws.com)
 python scripts/fetch_judgments.py --court sc --years 2023 --limit 200
+
+# statutes from India Code (BNS, BNSS, BSA, IPC, CrPC, Evidence Act, NI Act, POCSO, Constitution)
+# and the official old → new correspondence tables (needs indiacode.gov.in and bprd.mha.gov.in)
+python scripts/fetch_statutes.py
+python scripts/fetch_correspondence.py
 
 # draft argument items for ILLA-Bench (each needs a human check)
 python scripts/build_argument_bench.py data/corpus/sc/2023.jsonl
@@ -138,10 +146,21 @@ Every target is text a court or the official reporter wrote; nothing is generate
 - The argument splitter is rule-based. On a first sample of 40 Supreme Court judgments from 2023 it split 9
   cleanly and skipped the rest. Items it produces are drafts for human review.
 - Hearing-update gold labels need advocates. The rule-based labeller only fills dates.
-- The base model id in `training/configs/` must be confirmed on Hugging Face before the first run.
+- `Qwen/Qwen3.5-9B` (and `Qwen/Qwen3.5-9B-Base`) exist on Hugging Face, checked 2026-12-16.
 
-- The old → new code mapping in `data/law/correspondence_seed.csv` is hand-written and marked `verified=false`.
-  It must be replaced with the official correspondence tables before release.
+- Statute texts are India Code's consolidated text (today's, or as on repeal). Each section is stored as
+  valid from its latest amendment's w.e.f. date; earlier wordings are not rebuilt yet, so the store answers
+  "no version in force" for dates before that amendment rather than give text that was not in force.
+  Amendment footnotes (with dates) are in `data/law/amendments.jsonl` for that work.
+- The CrPC text is the central consolidation filed under India Code's Tripura page (the copy in its
+  "Repeal Laws" collection is an unreadable scan). It carries amendments up to Act 22 of 2018, not the
+  2019 Jammu and Kashmir adaptation.
+- Parse checks are in `data/law/statute_sources.json`: 8 of 9 Acts match their arrangement of sections; the
+  Constitution misses articles 238, 268A and 359A (all omitted articles).
+- `data/law/correspondence.csv` transcribes the BPR&D tables (section pairs `verified=true`); its `relation`
+  column is derived from the table's comparison note. Old sections the table does not list (46 IPC, 10 CrPC,
+  6 IEA, in `correspondence_report.json`) are left out; some were omitted by the new codes (IPC 124A, 377,
+  497), others are gaps in the table (IPC 143), so each needs a person to check.
 - The judicial events in `data/law/events.jsonl` are seed entries to verify.
 - BhashaBench-Legal is pinned to one revision (24,365 items: 17,047 English, 7,318 Hindi). It repeats
   itself: 1,362 items share a normalised question with another item, 533 of them with the same options too.
