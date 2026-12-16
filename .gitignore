@@ -35,4 +35,5 @@ docker/volumes/
 data/cache/
 data/corpus/
 data/bench/*_draft.jsonl
+data/bench/bhashabench/
 results/

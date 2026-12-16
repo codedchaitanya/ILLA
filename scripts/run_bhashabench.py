@@ -41,7 +41,8 @@ def main() -> None:
     cols = bb.ColumnMap(**{k: tuple(v) if k == "options" else v for k, v in a.columns.items()})
     items = bb.to_items(rows, cols)
     if a.language:
-        items = [i for i in items if i.language.lower() == a.language.lower()]
+        want = bb.language_name(a.language).lower()
+        items = [i for i in items if i.language.lower() == want]
     if a.limit:
         items = items[: a.limit]
 
