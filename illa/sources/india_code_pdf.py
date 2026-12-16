@@ -33,7 +33,8 @@ PAGE_NUMBER = re.compile(r"^\s*\d{1,4}\s*$")
 MARKER = re.compile(r"(?<![\w.(])(\d{1,3})(?=\s?[\[*])")
 MARKER_TOKEN = re.compile(r"⟦(\d+)\.(\d+)⟧")
 WEF = re.compile(r"w\.\s*e\.\s*f\.?\s*(\d{1,2})\s*-\s*(\d{1,2})\s*-\s*(\d{4})", re.I)
-AMENDING_ACT = re.compile(r"\b(?:Act|Regulation|Ordinance)\s+(?:No\.\s*)?(\d+)\s+of\s+(\d{4})", re.I)
+AMENDING_ACT = re.compile(r"\b(?:Act|Regulation|Ordinance)\s+(?:No\.\s*)?(\d+)\s+of\s+(\d{4})"
+                          r"|\bAct,\s*\d{4}\s*\((?:No\.\s*)?(\d+)\s+of\s+(\d{4})\)", re.I)
 ACTION = re.compile(r"^\s*(Subs|Ins|Omitted|Rep|Added|The words|Renumbered|Cl\.|Clause|Sub-section)", re.I)
 
 
@@ -120,8 +121,24 @@ def extract(path: str | Path) -> PdfText:
                     footnotes[cur] = ln["text"][m.end(1) + 1:].strip()
                 elif cur:
                     footnotes[cur] += " " + ln["text"].strip()
-        return PdfText(body="\n".join(body_lines), footnotes=resolve_ibid(footnotes),
+        return PdfText(body="\n".join(body_lines), footnotes=resolve_ibid(split_glued(footnotes)),
                        pages=len(pdf.pages), body_size=size)
+
+
+_GLUED = re.compile(r"\s(\d{1,2})\s+(?=(?:Subs|Ins|Omitted|Added|The words|Rep)\b)")
+
+
+def split_glued(footnotes: dict[str, str]) -> dict[str, str]:
+    """Split "…(w.e.f. 21-4-2018). 4 Subs. by s. 19, ibid." into footnotes 3 and 4
+    when the typesetter dropped the full stop after a footnote number."""
+    out: dict[str, str] = {}
+    for key, note in footnotes.items():
+        page = key.split(".")[0]
+        parts = _GLUED.split(note)
+        out[key] = parts[0].strip()
+        for num, text in zip(parts[1::2], parts[2::2]):
+            out.setdefault(f"{page}.{num}", text.strip())
+    return out
 
 
 def resolve_ibid(footnotes: dict[str, str]) -> dict[str, str]:
@@ -152,7 +169,7 @@ def parse_footnote(marker: str, note: str) -> Amendment:
     kind = ACTION.match(note)
     return Amendment(
         marker=marker, note=note,
-        amending_act=f"Act {act.group(1)} of {act.group(2)}" if act else None,
+        amending_act=f"Act {act.group(1) or act.group(3)} of {act.group(2) or act.group(4)}" if act else None,
         wef=wef, kind=kind.group(1).rstrip(".").lower() if kind else None,
     )
 

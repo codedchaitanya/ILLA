@@ -52,7 +52,9 @@ def main() -> None:
     if sec_file.exists():
         for line in sec_file.read_text(encoding="utf-8").splitlines():
             r = json.loads(line)
-            sections.setdefault(r["act"], []).append(r["section"])
+            acts = sections.setdefault(r["act"], [])
+            if r["section"] not in acts:  # one entry per section, not per version
+                acts.append(r["section"])
 
     all_rows, report = [], {}
     for key, spec in bprd.TABLES.items():

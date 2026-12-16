@@ -148,17 +148,21 @@ Every target is text a court or the official reporter wrote; nothing is generate
 - Hearing-update gold labels need advocates. The rule-based labeller only fills dates.
 - `Qwen/Qwen3.5-9B` (and `Qwen/Qwen3.5-9B-Base`) exist on Hugging Face, checked 2026-12-16.
 
-- Statute texts are India Code's consolidated text (today's, or as on repeal). Each section is stored as
-  valid from its latest amendment's w.e.f. date; earlier wordings are not rebuilt yet, so the store answers
-  "no version in force" for dates before that amendment rather than give text that was not in force.
-  Amendment footnotes (with dates) are in `data/law/amendments.jsonl` for that work.
+- Statute texts are India Code's consolidated text (today's, or as on repeal). Earlier versions are rebuilt
+  from the amendment footnotes (`illa/law/history.py`): substituted words go back to the quoted old words,
+  inserted words come out, omitted words go back in. 354 earlier versions are rebuilt (`"reconstructed": true`).
+  Where a footnote does not give the old words (e.g. "Clause (i) omitted by Act 22 of 2018"), the rebuild
+  stops and the store answers "no version in force" for earlier dates. 14 sections have such a gap after
+  1 January 2016 (IPC 376, 5 POCSO sections, 8 Constitution articles), listed in `statute_sources.json`.
+- State amendments that India Code prints inside a central Act (e.g. Gujarat's IPC 379A) are kept as notes
+  under the section they amend, not as central sections.
 - The CrPC text is the central consolidation filed under India Code's Tripura page (the copy in its
   "Repeal Laws" collection is an unreadable scan). It carries amendments up to Act 22 of 2018, not the
   2019 Jammu and Kashmir adaptation.
 - Parse checks are in `data/law/statute_sources.json`: 8 of 9 Acts match their arrangement of sections; the
   Constitution misses articles 238, 268A and 359A (all omitted articles).
 - `data/law/correspondence.csv` transcribes the BPR&D tables (section pairs `verified=true`); its `relation`
-  column is derived from the table's comparison note. Old sections the table does not list (46 IPC, 10 CrPC,
+  column is derived from the table's comparison note. Old sections the table does not list (41 IPC, 10 CrPC,
   6 IEA, in `correspondence_report.json`) are left out; some were omitted by the new codes (IPC 124A, 377,
   497), others are gaps in the table (IPC 143), so each needs a person to check.
 - The judicial events in `data/law/events.jsonl` are seed entries to verify.
