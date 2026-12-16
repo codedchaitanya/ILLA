@@ -73,3 +73,36 @@ def test_taxonomy():
     assert any(a.id == "cheque_bounce" for a in areas)
     t = tag("Complaint for dishonour of cheque under section 138 of the negotiable instruments act.")
     assert "cheque_bounce" in t
+
+
+def test_bhashabench_real_columns_and_language_codes():
+    # Shape of a row at the pinned revision: ISO language codes and a question_type column.
+    row = {"id": "d173", "question": "Which order of the CPC deals with issues?", "option_a": "Order XIV",
+           "option_b": "Order XX", "option_c": "Order VII", "option_d": "Order I", "correct_answer": "A",
+           "question_type": "Fill in the blanks", "question_level": "Easy", "topic": "Procedural Law",
+           "subject_domain": "Civil Litigation & Procedure", "language": "hi"}
+    item = bb.to_items([row])[0]
+    assert item.language == "Hindi" and item.question_type == "Fill in the blanks"
+    report, _ = bb.run([item], bb.EchoBackend("A"))
+    assert report.by_question_type["Fill in the blanks"]["accuracy"] == 1.0
+    assert bb.language_name("en") == "English" and bb.language_name("Hindi") == "Hindi"
+
+
+def test_normalise_keeps_hindi_words_whole():
+    from illa.evals.contamination import normalise
+
+    assert normalise("A, प्राकृतिक प्रेम और स्नेह!") == "a प्राकृतिक प्रेम और स्नेह"
+
+
+def test_contamination_catches_short_questions():
+    short = "Who appoints the Chief Justice of India?"  # 7 tokens, under the default n of 13
+    train = [("t1", "Practice set. Q4. " + short + " Answer: the President, under Article 124."),
+             ("t2", "Who appoints the Chief Election Commissioner of India? The President.")]
+    clean, hits = filter_contaminated(train, [("e1", short)])
+    assert clean == ["t2"] and hits[0].train_id == "t1"
+
+
+def test_contamination_tiny_items_need_exact_match():
+    train = [("t1", "Define tort"), ("t2", "Students often ask us to define tort in one line.")]
+    clean, hits = filter_contaminated(train, [("e1", "Define tort.")])
+    assert clean == ["t2"] and [h.train_id for h in hits] == ["t1"]

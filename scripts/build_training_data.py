@@ -36,17 +36,26 @@ def _heldout(paths: list[Path]) -> list[tuple[str, str]]:
     return out
 
 
+BHASHABENCH = Path("data/bench/bhashabench/bhashabench_legal.jsonl")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--adapter", choices=["litigation", "arguments", "hearing"], required=True)
     ap.add_argument("--corpus", type=Path, nargs="*", default=[])
     ap.add_argument("--law-dir", type=Path, default=Path("data/law"))
     ap.add_argument("--extra", type=Path, nargs="*", default=[], help="ready ChatExample JSONL files (exams, hearings)")
-    ap.add_argument("--heldout", type=Path, nargs="*", default=[])
+    ap.add_argument("--heldout", type=Path, nargs="*", default=[],
+                    help=f"held-out JSONL files; {BHASHABENCH} is added when present")
     ap.add_argument("--exam-share", type=float, default=0.08)
     ap.add_argument("--val-fraction", type=float, default=0.05)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    if BHASHABENCH.exists() and BHASHABENCH not in a.heldout:
+        a.heldout.append(BHASHABENCH)
+    elif not BHASHABENCH.exists():
+        print(f"warning: {BHASHABENCH} not found; run scripts/fetch_bhashabench.py so training "
+              "rows that overlap BhashaBench-Legal are dropped", file=sys.stderr)
 
     examples = []
     for path in a.corpus:
