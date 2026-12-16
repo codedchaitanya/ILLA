@@ -9,7 +9,7 @@
     "enforcement_date": null,
     "check": {
       "pages": 119,
-      "sections_parsed": 579,
+      "sections_parsed": 574,
       "toc_sections": 468,
       "missing_vs_toc": [],
       "not_in_toc": [
@@ -115,19 +115,31 @@
         "314",
         "315",
         "316",
-        "354E",
-        "379A",
-        "379B",
         "490",
         "491",
         "492",
-        "509A",
-        "509B",
         "511"
       ],
       "headings_repaired_from_toc": [],
+      "state_inserted_sections_folded": [
+        "354E",
+        "379A",
+        "379B",
+        "509A",
+        "509B"
+      ],
       "footnotes": 424,
       "sections_with_amendments": 202,
+      "versions": 665,
+      "earlier_versions_rebuilt": 91,
+      "history_gaps_after_2016-01-01": [
+        {
+          "act": "IPC",
+          "section": "376",
+          "from": "2018-04-21",
+          "reason": "omitted words not given: Clause (i) omitted by Act 22 of 2018 s. 4. (w.e.f. 21-4-2018)."
+        }
+      ],
       "sections_amended_since_2016": 8
     }
   },
@@ -146,8 +158,12 @@
       "missing_vs_toc": [],
       "not_in_toc": [],
       "headings_repaired_from_toc": [],
+      "state_inserted_sections_folded": [],
       "footnotes": 1,
       "sections_with_amendments": 0,
+      "versions": 358,
+      "earlier_versions_rebuilt": 0,
+      "history_gaps_after_2016-01-01": [],
       "sections_amended_since_2016": 0
     }
   },
@@ -166,8 +182,12 @@
       "missing_vs_toc": [],
       "not_in_toc": [],
       "headings_repaired_from_toc": [],
+      "state_inserted_sections_folded": [],
       "footnotes": 1,
       "sections_with_amendments": 0,
+      "versions": 531,
+      "earlier_versions_rebuilt": 0,
+      "history_gaps_after_2016-01-01": [],
       "sections_amended_since_2016": 0
     }
   },
@@ -186,8 +206,12 @@
       "missing_vs_toc": [],
       "not_in_toc": [],
       "headings_repaired_from_toc": [],
+      "state_inserted_sections_folded": [],
       "footnotes": 1,
       "sections_with_amendments": 0,
+      "versions": 170,
+      "earlier_versions_rebuilt": 0,
+      "history_gaps_after_2016-01-01": [],
       "sections_amended_since_2016": 0
     }
   },
@@ -206,8 +230,12 @@
       "missing_vs_toc": [],
       "not_in_toc": [],
       "headings_repaired_from_toc": [],
+      "state_inserted_sections_folded": [],
       "footnotes": 69,
       "sections_with_amendments": 44,
+      "versions": 158,
+      "earlier_versions_rebuilt": 3,
+      "history_gaps_after_2016-01-01": [],
       "sections_amended_since_2016": 2
     }
   },
@@ -226,8 +254,43 @@
       "missing_vs_toc": [],
       "not_in_toc": [],
       "headings_repaired_from_toc": [],
+      "state_inserted_sections_folded": [],
       "footnotes": 21,
       "sections_with_amendments": 11,
+      "versions": 54,
+      "earlier_versions_rebuilt": 7,
+      "history_gaps_after_2016-01-01": [
+        {
+          "act": "POCSO",
+          "section": "4",
+          "from": "2019-08-16",
+          "reason": "footnote describes several steps: Section 4 renumbered as section 4(1) thereof by s. 3, ibid (w.e.f. 16-08-2019). [ibid. = Act, 2000 (56 of 2000)]"
+        },
+        {
+          "act": "POCSO",
+          "section": "6",
+          "from": "2019-08-16",
+          "reason": "old words not given: Subs. by s. 5, ibid., for section 6 (w.e.f. 16-08-2019). [ibid. = Act 25 of 2019]"
+        },
+        {
+          "act": "POCSO",
+          "section": "14",
+          "from": "2019-08-16",
+          "reason": "old words not given: Subs. by Act 25 of 2019, s. 7, for section 14 (w.e.f. 16-08-2019)."
+        },
+        {
+          "act": "POCSO",
+          "section": "15",
+          "from": "2019-08-16",
+          "reason": "old words not given: Subs. by s. 8, ibid., for section 15 (w.e.f. 16-08-2019). [ibid. = Act 25 of 2019]"
+        },
+        {
+          "act": "POCSO",
+          "section": "45",
+          "from": "2019-08-16",
+          "reason": "unknown amendment: Cl. (a) re-lettered as cl. (ab) thereof by s.11 ibid., (w.e.f. 16-08-2019). [ibid. = Act 25 of 2019]"
+        }
+      ],
       "sections_amended_since_2016": 11
     }
   },
@@ -246,9 +309,13 @@
       "missing_vs_toc": [],
       "not_in_toc": [],
       "headings_repaired_from_toc": [],
-      "footnotes": 221,
-      "sections_with_amendments": 104,
-      "sections_amended_since_2016": 12
+      "state_inserted_sections_folded": [],
+      "footnotes": 222,
+      "sections_with_amendments": 105,
+      "versions": 609,
+      "earlier_versions_rebuilt": 77,
+      "history_gaps_after_2016-01-01": [],
+      "sections_amended_since_2016": 13
     }
   },
   "IEA": {
@@ -270,8 +337,12 @@
         "145",
         "161"
       ],
+      "state_inserted_sections_folded": [],
       "footnotes": 140,
       "sections_with_amendments": 61,
+      "versions": 215,
+      "earlier_versions_rebuilt": 30,
+      "history_gaps_after_2016-01-01": [],
       "sections_amended_since_2016": 3
     }
   },
@@ -304,8 +375,61 @@
         "32A",
         "329A"
       ],
-      "footnotes": 724,
-      "sections_with_amendments": 196,
+      "state_inserted_sections_folded": [],
+      "footnotes": 729,
+      "sections_with_amendments": 197,
+      "versions": 648,
+      "earlier_versions_rebuilt": 146,
+      "history_gaps_after_2016-01-01": [
+        {
+          "act": "COI",
+          "section": "124",
+          "from": "2026-01-01",
+          "reason": "an amendment since 2016 has no w.e.f. date"
+        },
+        {
+          "act": "COI",
+          "section": "240",
+          "from": "2020-01-26",
+          "reason": "omitted words not given: Omitted by the Dadra and Nagar Haveli and Daman and Diu (Merger of Union territories) Act, 2019 (44 of 2019) s. 4(ii) (w"
+        },
+        {
+          "act": "COI",
+          "section": "270",
+          "from": "2016-09-16",
+          "reason": "footnote describes several steps: Subs. by the Constitution (Eighty-eighth Amendment) Act, 2003, s. 3, for “articles 268 and 269” (not enforced) and furth"
+        },
+        {
+          "act": "COI",
+          "section": "286",
+          "from": "2016-09-16",
+          "reason": "omitted words not given: Cl. (3) omitted by s. 13 (iii), ibid. (w.e.f. 16-9-2016). [ibid. = Act, 1971 (81 of 1971)]"
+        },
+        {
+          "act": "COI",
+          "section": "334",
+          "from": "2020-01-25",
+          "reason": "old words not given: Subs. by the Constitution (One Hundred and Fourth Amendment) Act, 2019, s. 2, for “seventy years” (w.e.f. 25-1-2020). Th"
+        },
+        {
+          "act": "COI",
+          "section": "342A",
+          "from": "2021-09-15",
+          "reason": "old words not given: Subs. by the Constitution (One Hundred and Fifth Amendment) Act, 2021, s. 3 for socially and educationally backward clas"
+        },
+        {
+          "act": "COI",
+          "section": "366",
+          "from": "2018-08-14",
+          "reason": "footnote describes several steps: Cl. (26C) was ins. by the Constitution (One Hundred and second Amendment) Act, 2018, s. 5 (w.e.f. 14-8-2018), and subseq"
+        },
+        {
+          "act": "COI",
+          "section": "395",
+          "from": "2019-10-31",
+          "reason": "footnote describes several steps: Entries 16 to 29 renumbered as entries 15 to 28 by the Jammu and Kashmir Reorganisation Act, 2019 (34 of 2019), s. 6 (w."
+        }
+      ],
       "sections_amended_since_2016": 24
     }
   }

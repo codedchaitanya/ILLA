@@ -92,7 +92,12 @@ def test_statute_store_loads_and_is_date_aware():
     assert "Whoever commits murder" in r.version.text
     with pytest.raises(SectionNotFound):
         store.get("IPC", "302", date(2024, 8, 1))  # repealed by the BNS
-    # IPC 376 was last amended w.e.f. 21-4-2018; the earlier wording is not stored.
+    # CrPC 438(4) was inserted w.e.f. 21-4-2018; the rebuilt 2017 text has no (4).
+    old, new = store.get("CrPC", "438", date(2017, 1, 1)), store.get("CrPC", "438", date(2019, 1, 1))
+    assert "376AB" in new.version.text and "376AB" not in old.version.text
+    assert store.get("IEA", "1", date(2017, 1, 1)).version.text.count("except the State of Jammu and Kashmir") == 1
+    # IPC 376 lost clause (2)(i) in 2018 and the footnote does not give its
+    # words, so no version before 21-4-2018 is stored.
     assert store.get("IPC", "376", date(2019, 1, 1)).version.amended_by == "Act 22 of 2018"
     with pytest.raises(SectionNotFound):
         store.get("IPC", "376", date(2017, 1, 1))
