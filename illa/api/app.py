@@ -19,6 +19,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from fastapi.responses import FileResponse
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 
@@ -31,8 +32,10 @@ from illa.matter.memory import memory_block
 from illa.matter.store import MatterStore
 from illa.retrieval.index import page_tree
 from illa.serving.client import LLMClient, OpenAICompatClient
+from illa.serving.demo import DemoLLM
 
 LAW_DIR = Path(__file__).resolve().parents[2] / "data" / "law"
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
 
 class MatterIn(BaseModel):
@@ -57,6 +60,7 @@ def create_app(store: MatterStore | None = None, llm: LLMClient | None = None, a
     store = store or MatterStore(os.environ.get("ILLA_DB", "illa.db"))
     api_key = api_key if api_key is not None else os.environ.get("ILLA_API_KEY")
     statutes = StatuteStore.from_dir(LAW_DIR)
+    demo = llm is None and not os.environ.get("ILLA_LLM_URL") and os.environ.get("ILLA_DEMO") == "1"
     table_path = LAW_DIR / "correspondence.csv"
     mapping = CorrespondenceTable.load(table_path if table_path.exists() else LAW_DIR / "correspondence_seed.csv")
 
@@ -64,8 +68,11 @@ def create_app(store: MatterStore | None = None, llm: LLMClient | None = None, a
         nonlocal llm
         if llm is None:
             url = os.environ.get("ILLA_LLM_URL")
+            if not url and demo:
+                llm = DemoLLM()
+                return llm
             if not url:
-                raise HTTPException(503, "No model server configured (set ILLA_LLM_URL).")
+                raise HTTPException(503, "No model server configured (set ILLA_LLM_URL, or ILLA_DEMO=1 for demo mode).")
             llm = OpenAICompatClient(url, os.environ.get("ILLA_BASE_MODEL", "illa-litigation"),
                                      os.environ.get("ILLA_LLM_KEY", "EMPTY"))
         return llm
@@ -83,6 +90,26 @@ def create_app(store: MatterStore | None = None, llm: LLMClient | None = None, a
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/config")
+    def config() -> dict:
+        """What the web page needs before sign-in: whether a key is required and which model mode is active."""
+        mode = "demo" if demo else ("model" if (llm is not None or os.environ.get("ILLA_LLM_URL")) else "none")
+        return {"auth_required": bool(api_key), "model_mode": mode}
+
+    @app.get("/matters/{matter_id}/paragraphs/{paragraph_id}", dependencies=[Depends(auth)])
+    def paragraph(matter_id: str, paragraph_id: str) -> dict:
+        matter(matter_id)
+        row = store.db.execute("SELECT p.*, d.name AS doc_name FROM paragraphs p JOIN documents d ON d.id=p.doc_id "
+                               "WHERE p.matter_id=? AND p.id=?", (matter_id, paragraph_id)).fetchone()
+        if row is None:
+            raise HTTPException(404, "passage not found")
+        return {"id": row["id"], "doc_id": row["doc_id"], "doc_name": row["doc_name"], "page": row["page"],
+                "text": row["text"]}
 
     @app.post("/matters", dependencies=[Depends(auth)])
     def create_matter(body: MatterIn) -> dict:
@@ -113,7 +140,7 @@ def create_app(store: MatterStore | None = None, llm: LLMClient | None = None, a
             info = ingest_file(store, matter_id, path)
         store.db.execute("UPDATE documents SET name=? WHERE id=?", (file.filename, info["doc_id"]))
         store.db.commit()
-        if not info["needs_ocr"] and (llm is not None or os.environ.get("ILLA_LLM_URL")):
+        if not info["needs_ocr"] and (llm is not None or demo or os.environ.get("ILLA_LLM_URL")):
             background.add_task(summarise_document, store, get_llm(), matter_id, info["doc_id"])
         return info
 

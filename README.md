@@ -18,7 +18,7 @@ come from the evaluation harness in this repository, with its config and predict
 | Training data builders and QLoRA trainer (one litigation adapter + argument and hearing task adapters) | Built, dry-run tested; real runs wait for a GPU |
 | Matter workspace API, case index, case memory, argument chat, hearing log | Built; tested end to end with a stand-in model |
 | Model serving (vLLM multi-LoRA) | Client and launch script written; not yet run on a GPU |
-| Web front end | Next |
+| Web front end (matter workspace page served by the API) | Built; checked in a browser in demo mode |
 
 ## Layout
 
@@ -54,7 +54,9 @@ illa/                    new core library
     arguments.py         interactive argument flow: own side, optional opponent, reply
     hearing.py           court order -> hearing log entry, dates cross-checked by rule
   serving/client.py      vLLM client; one task adapter per request
-  api/app.py             HTTP API over all of the above
+  api/app.py             HTTP API over all of the above; serves the web page at /
+  web/index.html         matter workspace page (no build step)
+  serving/demo.py        demo mode: rule-based stand-in so the product can be clicked through without a GPU
   training/
     schema.py            chat-format examples; each task maps to one adapter
     prompts.py           system prompts shared by training and the product
@@ -99,6 +101,10 @@ pytest tests/illa -q
 # API (needs a model server for drafting; upload and search work without one)
 cp .env.example .env
 ILLA_LLM_URL=http://gpu-host:8000/v1 uvicorn illa.api.app:app --port 8080
+
+# or, with no model: demo mode. Open http://localhost:8080
+# Drafts in demo mode are placeholder text stitched from the case file and are labelled as such.
+ILLA_DEMO=1 uvicorn illa.api.app:app --port 8080
 
 # sample 200 Supreme Court judgments from 2023 (needs access to *.amazonaws.com)
 python scripts/fetch_judgments.py --court sc --years 2023 --limit 200

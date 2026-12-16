@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ILLA · Matter workspace</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1d2433; --muted: #667085; --line: #e2ded4;
+    --accent: #1f3a5f; --accent-ink: #ffffff; --soft: #eef2f7;
+    --ok: #1b7a4b; --ok-bg: #e5f4ec; --warn: #9a5b00; --warn-bg: #fdf1d8; --bad: #a12626; --bad-bg: #fbe6e6;
+    --radius: 8px; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 7px 12px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  input, select, textarea { border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; background: #fff; width: 100%; }
+  textarea { resize: vertical; min-height: 84px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 3px; }
+  h1, h2, h3 { margin: 0; font-weight: 600; }
+  h2 { font-size: 17px; } h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  .app { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 100vh; }
+  .side { background: var(--accent); color: #dfe7f1; padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; }
+  .brand { font: 600 22px var(--serif); color: #fff; letter-spacing: .02em; }
+  .brand small { display: block; font: 400 12px var(--font); color: #b9c6d8; letter-spacing: 0; }
+  .side button.new { background: #fff; color: var(--accent); border: 0; font-weight: 600; }
+  .matters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+  .matters button { width: 100%; text-align: left; background: transparent; border: 0; color: inherit; padding: 8px 10px; border-radius: 6px; }
+  .matters button[aria-current="true"] { background: rgba(255,255,255,.16); color: #fff; }
+  .matters small { display: block; color: #b9c6d8; font-size: 12px; }
+  .side .foot { margin-top: auto; font-size: 12px; color: #b9c6d8; }
+
+  main { padding: 22px 28px 60px; min-width: 0; }
+  .banner { padding: 9px 12px; border-radius: var(--radius); margin-bottom: 14px; font-size: 14px; }
+  .banner.demo { background: var(--warn-bg); color: var(--warn); border: 1px solid #efd9a6; }
+  .banner.err { background: var(--bad-bg); color: var(--bad); border: 1px solid #f0c4c4; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 4px; }
+  .head h1 { font: 600 24px var(--serif); }
+  .meta { color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; background: var(--soft); color: var(--accent); }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 16px 0 18px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: transparent; border-bottom: 2px solid transparent; border-radius: 0; padding: 9px 14px; color: var(--muted); }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > input, .row > textarea { flex: 1 1 220px; }
+  .empty { color: var(--muted); padding: 18px 0; }
+  .hidden { display: none !important; }
+
+  .doc { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .doc:first-of-type { border-top: 0; }
+  .hit { padding: 9px 0; border-top: 1px solid var(--line); }
+  .hit .where { font-size: 12px; color: var(--muted); }
+  .summary { white-space: pre-wrap; font-size: 14px; background: var(--soft); padding: 10px 12px; border-radius: 6px; margin-top: 8px; }
+
+  .draft { border-left: 3px solid var(--accent); }
+  .draft.opponent { border-left-color: #8a5a44; }
+  .draft.rebuttal { border-left-color: var(--ok); }
+  .draft .text { white-space: pre-wrap; font: 16px/1.6 var(--serif); margin: 8px 0 10px; }
+  .cite { display: inline-block; font: 12px var(--font); padding: 0 6px; margin: 0 2px; border-radius: 4px; background: var(--soft);
+          color: var(--accent); border: 1px solid #d5dde8; cursor: pointer; vertical-align: baseline; }
+  .cite.bad { background: var(--bad-bg); color: var(--bad); border-color: #f0c4c4; }
+  .findings { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .badge { display: inline-block; min-width: 86px; text-align: center; padding: 0 7px; border-radius: 4px; font-size: 12px; margin-right: 6px; }
+  .badge.verified { background: var(--ok-bg); color: var(--ok); }
+  .badge.unverified, .badge.unsupported { background: var(--warn-bg); color: var(--warn); }
+  .badge.ungrounded, .badge.not_enforceable { background: var(--bad-bg); color: var(--bad); }
+  .notes { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .usermsg { background: var(--soft); border-radius: var(--radius); padding: 9px 12px; margin-bottom: 14px; white-space: pre-wrap; }
+  .usermsg b { font-size: 12px; color: var(--muted); display: block; font-weight: 600; }
+  .ask { background: var(--warn-bg); border: 1px solid #efd9a6; border-radius: var(--radius); padding: 12px; margin-bottom: 14px; }
+
+  .passage { position: sticky; top: 16px; }
+  .passage blockquote { margin: 8px 0 0; font: 15px/1.6 var(--serif); white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; border-top: 0; }
+  pre.memory { white-space: pre-wrap; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; margin: 0; }
+
+  dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; width: min(480px, 92vw); }
+  dialog::backdrop { background: rgba(20, 28, 40, .45); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  @media (max-width: 980px) {
+    .app { grid-template-columns: 1fr; }
+    .side { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .matters { flex-direction: row; flex-wrap: wrap; }
+    .side .foot { margin: 0; }
+    .cols { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">ILLA<small>Indian litigation assistant</small></div>
+    <button class="new" id="newMatter">+ New matter</button>
+    <ul class="matters" id="matters" aria-label="Matters"></ul>
+    <div class="foot" id="mode"></div>
+  </aside>
+
+  <main>
+    <div class="banner demo hidden" id="demoBanner">Demo mode: no model is connected. Upload, search, citation checks and the
+      hearing log run for real. Drafts are placeholder text stitched from your case file, not model output.</div>
+    <div class="banner err hidden" id="error" role="alert"></div>
+
+    <section id="welcome" class="card">
+      <h2>Open or create a matter</h2>
+      <p class="meta">A matter holds the case file, your arguments, the hearing log and the case memory.</p>
+    </section>
+
+    <section id="workspace" class="hidden">
+      <div class="head">
+        <h1 id="mTitle"></h1><span class="pill" id="mSide"></span>
+      </div>
+      <div class="meta" id="mMeta"></div>
+
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="file" aria-selected="true">Case file</button>
+        <button role="tab" data-tab="args" aria-selected="false">Arguments</button>
+        <button role="tab" data-tab="hearings" aria-selected="false">Hearings</button>
+        <button role="tab" data-tab="memory" aria-selected="false">Memory</button>
+      </div>
+
+      <div class="cols">
+        <div>
+          <!-- Case file -->
+          <div data-panel="file">
+            <div class="card">
+              <h3>Upload</h3>
+              <div class="row" style="margin-top:8px">
+                <input type="file" id="file" accept=".pdf,.txt" aria-label="Case file (PDF or text)">
+                <button class="primary" id="upload">Upload</button>
+              </div>
+              <div class="meta" id="uploadMsg" style="margin-top:6px"></div>
+            </div>
+            <div class="card">
+              <h3>Documents</h3>
+              <div id="docs"></div>
+            </div>
+            <div class="card">
+              <h3>Search the case file</h3>
+              <form class="row" id="searchForm" style="margin-top:8px">
+                <input id="q" placeholder="e.g. recovery of weapon, custody period" aria-label="Search the case file">
+                <button class="primary">Search</button>
+              </form>
+              <div id="hits"></div>
+            </div>
+          </div>
+
+          <!-- Arguments -->
+          <div data-panel="args" class="hidden">
+            <div id="thread"></div>
+            <div class="ask hidden" id="ask">
+              <div id="askText" style="margin-bottom:8px"></div>
+              <div class="row">
+                <button class="primary" id="askDraft">Draft their arguments</button>
+                <button id="askSkip">Skip</button>
+              </div>
+              <label for="theirs">Or paste the other side's arguments</label>
+              <textarea id="theirs"></textarea>
+              <div class="actions" style="margin-top:8px"><button class="primary" id="askSend">Reply to these</button></div>
+            </div>
+            <form class="card" id="issueForm">
+              <h3>New issue</h3>
+              <label for="issue">What should I argue?</label>
+              <textarea id="issue" placeholder="e.g. Regular bail: nine months in custody, charge sheet filed, no recovery from the accused"></textarea>
+              <div class="actions"><button class="primary" id="issueBtn">Draft my side</button></div>
+            </form>
+          </div>
+
+          <!-- Hearings -->
+          <div data-panel="hearings" class="hidden">
+            <form class="card" id="hearingForm">
+              <h3>Log a hearing</h3>
+              <label for="order">Paste the order</label>
+              <textarea id="order" placeholder="Order dated 05.03.2025. Reply to be filed within two weeks. List on 12th April, 2025 for arguments."></textarea>
+              <div class="actions"><button class="primary">Log hearing</button></div>
+            </form>
+            <div class="card"><h3>Hearing log</h3><div id="hearings"></div></div>
+          </div>
+
+          <!-- Memory -->
+          <div data-panel="memory" class="hidden">
+            <div class="card">
+              <h3>What ILLA remembers about this matter</h3>
+              <p class="meta">This block opens every prompt for the matter.</p>
+              <pre class="memory" id="memory"></pre>
+            </div>
+            <form class="card" id="noteForm">
+              <h3>Add a note</h3>
+              <div class="row" style="margin-top:8px">
+                <input id="note" placeholder="e.g. Client will not seek exemption from appearance" aria-label="Note">
+                <button class="primary">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <aside class="card passage" id="passage" aria-live="polite">
+          <h3>Source passage</h3>
+          <p class="meta" id="pWhere">Select a citation or a search result to read the passage it points to.</p>
+          <blockquote id="pText"></blockquote>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="matterDialog">
+  <form method="dialog" id="matterForm">
+    <h2>New matter</h2>
+    <label for="fTitle">Title</label><input id="fTitle" required placeholder="State v. Ravi Kumar">
+    <div class="grid2">
+      <div><label for="fSide">We act for</label>
+        <select id="fSide">
+          <option>defence</option><option>prosecution</option><option>petitioner</option><option>respondent</option>
+          <option>appellant</option><option>plaintiff</option><option>defendant</option>
+        </select></div>
+      <div><label for="fCourt">Court</label><input id="fCourt" placeholder="Sessions Court, Pune"></div>
+      <div><label for="fOffence">Date of offence or cause</label><input id="fOffence" type="date"></div>
+      <div><label for="fStarted">FIR or filing date</label><input id="fStarted" type="date"></div>
+    </div>
+    <p class="meta" style="margin:10px 0 0">The dates decide which code applies: IPC or BNS, CrPC or BNSS.</p>
+    <div class="actions"><button type="button" id="fCancel">Cancel</button><button class="primary" value="ok">Create</button></div>
+  </form>
+</dialog>
+
+<dialog id="keyDialog">
+  <form method="dialog">
+    <h2>Access key</h2>
+    <label for="fKey">This workspace needs its access key</label><input id="fKey" type="password" autocomplete="off" required>
+    <div class="actions"><button class="primary" value="ok">Continue</button></div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  let key = sessionStorage.getItem("illa_key") || "";
+  let current = null;       // open matter
+  let passages = {};        // id -> passage, from drafts and search
+
+  async function api(path, opts = {}) {
+    const headers = Object.assign({}, opts.headers || {});
+    if (key) headers["x-api-key"] = key;
+    if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
+    const r = await fetch(path, Object.assign({}, opts, { headers }));
+    if (r.status === 401) { await askKey(); return api(path, opts); }
+    if (!r.ok) {
+      let msg = r.statusText;
+      try { const d = await r.json(); msg = typeof d.detail === "string" ? d.detail : JSON.stringify(d.detail); } catch (e) {}
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+  function askKey() {
+    return new Promise((resolve) => {
+      const d = $("keyDialog");
+      d.addEventListener("close", () => { key = $("fKey").value; sessionStorage.setItem("illa_key", key); resolve(); }, { once: true });
+      d.showModal();
+    });
+  }
+  function fail(e) { const b = $("error"); b.textContent = e.message || String(e); b.classList.remove("hidden"); }
+  function clearError() { $("error").classList.add("hidden"); }
+  async function busy(btn, fn) {
+    clearError();
+    const label = btn.textContent; btn.disabled = true; btn.textContent = "Working…";
+    try { await fn(); } catch (e) { fail(e); } finally { btn.disabled = false; btn.textContent = label; }
+  }
+
+  // ---- matters -------------------------------------------------------
+  async function loadMatters() {
+    const list = await api("/matters");
+    const ul = $("matters"); ul.replaceChildren();
+    for (const m of list) {
+      const b = el("button"); b.append(el("span", null, m.title), el("small", null, `for the ${m.side}${m.court ? " · " + m.court : ""}`));
+      if (current && current.id === m.id) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => openMatter(m.id).catch(fail));
+      const li = el("li"); li.append(b); ul.append(li);
+    }
+  }
+  async function openMatter(id) {
+    clearError();
+    current = await api(`/matters/${id}`);
+    passages = {};
+    $("welcome").classList.add("hidden"); $("workspace").classList.remove("hidden");
+    $("mTitle").textContent = current.title; $("mSide").textContent = `for the ${current.side}`;
+    const bits = [current.court, current.offence_date && `offence ${current.offence_date}`,
+                  current.proceeding_started && `filed ${current.proceeding_started}`].filter(Boolean);
+    $("mMeta").textContent = bits.join(" · ");
+    $("memory").textContent = current.memory;
+    renderDocs(); renderHearings(); renderThread(); $("hits").replaceChildren(); showPassage(null);
+    loadMatters().catch(fail);
+  }
+  async function refresh() { if (current) await openMatter(current.id); }
+
+  // ---- case file -----------------------------------------------------
+  function renderDocs() {
+    const box = $("docs"); box.replaceChildren();
+    if (!current.documents.length) { box.append(el("div", "empty", "No documents yet. Upload the case file to begin.")); return; }
+    for (const d of current.documents) {
+      const row = el("div", "doc"); const left = el("div");
+      left.append(el("div", null, d.name));
+      const flags = [`${d.pages} pages`, d.needs_ocr ? "scanned: needs OCR" : null, d.redacted ? "victim names redacted" : null,
+                     d.status === "summarised" ? "summarised" : "indexed"].filter(Boolean);
+      left.append(el("div", "meta", flags.join(" · ")));
+      if (d.summary) { const s = el("div", "summary"); renderCited(s, d.summary, null); left.append(s); }
+      row.append(left); box.append(row);
+    }
+  }
+  $("upload").addEventListener("click", (ev) => busy(ev.target, async () => {
+    const f = $("file").files[0]; if (!f) throw new Error("Choose a PDF or text file first.");
+    const body = new FormData(); body.append("file", f);
+    const info = await api(`/matters/${current.id}/documents`, { method: "POST", body });
+    $("uploadMsg").textContent = `Indexed ${info.paragraphs} passages from ${info.pages} pages` +
+      (info.redacted_names ? `; ${info.redacted_names} victim name(s) redacted` : "") + (info.needs_ocr ? "; this looks scanned and needs OCR" : "") + ".";
+    $("file").value = ""; await refresh();
+  }));
+  $("searchForm").addEventListener("submit", (ev) => { ev.preventDefault(); busy(ev.submitter, async () => {
+    const hits = await api(`/matters/${current.id}/search?q=${encodeURIComponent($("q").value)}`);
+    const box = $("hits"); box.replaceChildren();
+    if (!hits.length) box.append(el("div", "empty", "Nothing in the case file matches that."));
+    for (const h of hits) {
+      passages[h.id] = h;
+      const d = el("div", "hit"); d.tabIndex = 0; d.setAttribute("role", "button");
+      d.append(el("div", "where", `Page ${h.page}`), el("div", null, h.text.length > 260 ? h.text.slice(0, 260) + "…" : h.text));
+      const open = () => showPassage(h.id); d.addEventListener("click", open);
+      d.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      box.append(d);
+    }
+  }); });
+
+  // ---- passages and citations ---------------------------------------
+  async function showPassage(id) {
+    if (!id) { $("pWhere").textContent = "Select a citation or a search result to read the passage it points to."; $("pText").textContent = ""; return; }
+    let p = passages[id];
+    if (!p) { try { p = passages[id] = await api(`/matters/${current.id}/paragraphs/${encodeURIComponent(id)}`); } catch (e) { p = null; } }
+    if (!p) { $("pWhere").textContent = `${id}: this passage is not in the case file.`; $("pText").textContent = ""; return; }
+    const doc = current.documents.find((d) => d.id === p.doc_id);
+    $("pWhere").textContent = `${doc ? doc.name : p.doc_name || "Document"} · page ${p.page}`;
+    $("pText").textContent = p.text;
+  }
+  function renderCited(node, text, known) {
+    const re = /\[cite:([A-Za-z0-9_.:\-]+)\]/g; let last = 0, m;
+    while ((m = re.exec(text))) {
+      node.append(document.createTextNode(text.slice(last, m.index)));
+      const id = m[1]; const missing = known && !(id in known);
+      const c = el("button", "cite" + (missing ? " bad" : ""), missing ? "not in file" : `p.${(id.match(/:p(\d+):/) || [0, "?"])[1]}`);
+      c.type = "button"; c.title = id; c.addEventListener("click", () => showPassage(id));
+      node.append(c); last = re.lastIndex;
+    }
+    node.append(document.createTextNode(text.slice(last)));
+  }
+
+  // ---- arguments -----------------------------------------------------
+  const KIND = { own: "Your submissions", opponent: "The other side's likely arguments", rebuttal: "Your reply" };
+  const STATUS = { verified: "verified", unverified: "not found", unsupported: "unsupported", ungrounded: "not in file", not_enforceable: "not in force" };
+  function target(f) {
+    const m = /^(.*):p(\d+):(\d+)$/.exec(f.target);
+    if (!m || (f.kind !== "grounding" && f.kind !== "support")) return f.target;
+    const doc = current.documents.find((d) => d.id === m[1]);
+    return `${doc ? doc.name : "Case file"}, page ${m[2]}, passage ${m[3]}`;
+  }
+  const SHORT = { draft: "Draft the other side's arguments.", skip: "Skip the other side's arguments." };
+  function draftCard(d) {
+    Object.assign(passages, Object.fromEntries(Object.entries(d.passages).map(([id, p]) => [id, Object.assign({ id }, p)])));
+    const card = el("div", `card draft ${d.kind}`);
+    const head = el("div", "row"); head.append(el("h2", null, KIND[d.kind] || d.kind), el("span", "pill", `for the ${d.side}`));
+    const text = el("div", "text"); renderCited(text, d.text, d.passages);
+    card.append(head, text);
+    const issues = d.findings.filter((f) => f.status !== "verified");
+    const sum = el("div", "meta", d.findings.length
+      ? `${d.findings.length - issues.length} of ${d.findings.length} citations verified` + (issues.length ? `; ${issues.length} need your attention` : "")
+      : "No citations to check in this draft.");
+    card.append(sum);
+    if (d.findings.length) {
+      const ul = el("ul", "findings");
+      for (const f of d.findings) {
+        const li = el("li"); li.append(el("span", `badge ${f.status}`, STATUS[f.status] || f.status), document.createTextNode(`${target(f)}${f.detail ? ": " + f.detail : ""}`));
+        ul.append(li);
+      }
+      card.append(ul);
+    }
+    if (d.code_notes.length) card.append(el("div", "notes", "New codes: " + d.code_notes.join("; ")));
+    return card;
+  }
+  function renderThread() {
+    const box = $("thread"); box.replaceChildren();
+    const msgs = current.messages.filter((m) => m.role === "user" ? m.meta.flow === "arguments" : !!m.meta.draft);
+    if (!msgs.length) box.append(el("div", "empty", "No arguments yet. Describe the issue below and I will draft your side from the case file."));
+    for (const m of msgs) {
+      if (m.role === "user") { const u = el("div", "usermsg"); u.append(el("b", null, "You"), document.createTextNode(SHORT[m.content.trim().toLowerCase()] || m.content)); box.append(u); }
+      else box.append(draftCard(m.meta.draft));
+    }
+    const waiting = current.state.flow === "arguments" && current.state.stage === "awaiting_opponent_choice";
+    $("ask").classList.toggle("hidden", !waiting); $("issueForm").classList.toggle("hidden", waiting);
+    if (waiting) $("askText").textContent = "Shall I draft the other side's likely arguments, or would you rather give me theirs?";
+  }
+  $("issueForm").addEventListener("submit", (ev) => { ev.preventDefault(); busy($("issueBtn"), async () => {
+    const issue = $("issue").value.trim(); if (!issue) throw new Error("Describe the issue first.");
+    await api(`/matters/${current.id}/arguments`, { method: "POST", json: { issue } }); $("issue").value = ""; await refresh(); selectTab("args");
+  }); });
+  const reply = (btn, text) => busy(btn, async () => {
+    await api(`/matters/${current.id}/arguments/reply`, { method: "POST", json: { text } }); $("theirs").value = ""; await refresh(); selectTab("args");
+  });
+  $("askDraft").addEventListener("click", (e) => reply(e.target, "draft"));
+  $("askSkip").addEventListener("click", (e) => reply(e.target, "skip"));
+  $("askSend").addEventListener("click", (e) => { const t = $("theirs").value.trim(); if (t.length < 40) return fail(new Error("Paste the other side's arguments (a few sentences) first.")); reply(e.target, t); });
+
+  // ---- hearings and memory ------------------------------------------
+  function renderHearings() {
+    const box = $("hearings"); box.replaceChildren();
+    if (!current.hearings.length) { box.append(el("div", "empty", "No hearings logged yet.")); return; }
+    const t = el("table"); const hr = el("tr"); ["Order date", "What happened", "Next date"].forEach((h) => hr.append(el("th", null, h)));
+    const thead = el("thead"); thead.append(hr); const tb = el("tbody");
+    for (const h of current.hearings) {
+      const tr = el("tr"); const what = el("td");
+      what.append(el("div", null, [h.status, ...(h.directions || [])].filter(Boolean).join("; ") || "Not recorded"));
+      if (h.interim_relief) what.append(el("div", "meta", `Interim relief: ${h.interim_relief}`));
+      for (const f of h.needs_confirmation || []) { const w = el("div"); w.append(el("span", "badge unverified", "confirm"), document.createTextNode(f)); what.append(w); }
+      tr.append(el("td", null, h.order_date || "undated"), what,
+                el("td", null, h.next_date ? h.next_date + (h.purpose_of_next_date ? ` (${h.purpose_of_next_date})` : "") : "none"));
+      tb.append(tr);
+    }
+    t.append(thead, tb); box.append(t);
+  }
+  $("hearingForm").addEventListener("submit", (ev) => { ev.preventDefault(); busy(ev.submitter, async () => {
+    const text = $("order").value.trim(); if (!text) throw new Error("Paste the order first.");
+    await api(`/matters/${current.id}/hearings`, { method: "POST", json: { text } }); $("order").value = ""; await refresh(); selectTab("hearings");
+  }); });
+  $("noteForm").addEventListener("submit", (ev) => { ev.preventDefault(); busy(ev.submitter, async () => {
+    const text = $("note").value.trim(); if (!text) return;
+    await api(`/matters/${current.id}/notes`, { method: "POST", json: { text } }); $("note").value = ""; await refresh(); selectTab("memory");
+  }); });
+
+  // ---- tabs, dialogs, start -----------------------------------------
+  function selectTab(name) {
+    document.querySelectorAll("[role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+    document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== name));
+  }
+  document.querySelectorAll("[role=tab]").forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.tab)));
+  $("newMatter").addEventListener("click", () => $("matterDialog").showModal());
+  $("fCancel").addEventListener("click", () => $("matterDialog").close("cancel"));
+  $("matterDialog").addEventListener("close", async () => {
+    if ($("matterDialog").returnValue !== "ok") return;
+    try {
+      const m = await api("/matters", { method: "POST", json: {
+        title: $("fTitle").value, side: $("fSide").value, court: $("fCourt").value,
+        offence_date: $("fOffence").value || null, proceeding_started: $("fStarted").value || null } });
+      $("matterForm").reset(); await openMatter(m.id);
+    } catch (e) { fail(e); }
+  });
+
+  (async () => {
+    try {
+      const cfg = await (await fetch("/config")).json();
+      $("demoBanner").classList.toggle("hidden", cfg.model_mode !== "demo");
+      $("mode").textContent = { demo: "Demo mode (no model)", model: "Model connected", none: "No model connected: drafting is off" }[cfg.model_mode];
+      if (cfg.auth_required && !key) await askKey();
+      await loadMatters();
+    } catch (e) { fail(e); }
+  })();
+})();
+</script>
+</body>
+</html>

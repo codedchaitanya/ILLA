@@ -118,3 +118,46 @@ def test_api_lawyer_provides_opponent_and_hearing_log():
     assert entry["order_date"] == "2025-03-05" and entry["next_date"] == "2025-04-13"
     assert any("next_date" in f and "2025-04-12" in f for f in entry["needs_confirmation"])
     assert len(c.get(f"/matters/{mid}/hearings", headers=h).json()) == 1
+
+
+def test_web_page_config_and_passage_lookup():
+    c, store, llm = _client()
+    h = {"x-api-key": "k"}
+    page = c.get("/")
+    assert page.status_code == 200 and "Matter workspace" in page.text
+    assert c.get("/config").json() == {"auth_required": True, "model_mode": "model"}
+    mid = c.post("/matters", json={"title": "State v. Ravi", "side": "defence"}, headers=h).json()["id"]
+    up = c.post(f"/matters/{mid}/documents", files={"file": ("fir.txt", "\n\n".join(PAGES).encode())}, headers=h).json()
+    p = c.get(f"/matters/{mid}/paragraphs/{up['doc_id']}:p1:1", headers=h).json()
+    assert p["page"] == 1 and p["doc_name"] == "fir.txt"
+    assert c.get(f"/matters/{mid}/paragraphs/nope:p1:1", headers=h).status_code == 404
+    c.post(f"/matters/{mid}/arguments", json={"issue": "bail"}, headers=h)
+    msgs = c.get(f"/matters/{mid}", headers=h).json()["messages"]
+    assert msgs[-1]["meta"]["draft"]["kind"] == "own" and msgs[-1]["meta"]["draft"]["passages"]
+
+
+def test_demo_mode_runs_the_flow_and_is_labelled(monkeypatch):
+    from illa.serving.demo import LABEL
+
+    monkeypatch.setenv("ILLA_DEMO", "1")
+    monkeypatch.delenv("ILLA_LLM_URL", raising=False)
+    c = TestClient(create_app(MatterStore(), api_key=""))
+    assert c.get("/config").json() == {"auth_required": False, "model_mode": "demo"}
+    mid = c.post("/matters", json={"title": "State v. Ravi", "side": "defence"}).json()["id"]
+    c.post(f"/matters/{mid}/documents", files={"file": ("fir.txt", "\n\n".join(PAGES).encode())})
+    t = c.post(f"/matters/{mid}/arguments", json={"issue": "bail custody nine months"}).json()
+    d = t["drafts"][0]
+    assert d["text"].startswith(LABEL) and d["ok"] and d["findings"]
+    t2 = c.post(f"/matters/{mid}/arguments/reply", json={"text": "draft"}).json()
+    assert [x["kind"] for x in t2["drafts"]] == ["opponent", "rebuttal"]
+    e = c.post(f"/matters/{mid}/hearings", json={"text": "Order dated 05.03.2025. List on 12th April, 2025."}).json()
+    assert e["next_date"] == "2025-04-12"
+
+
+def test_no_model_and_no_demo_gives_503(monkeypatch):
+    monkeypatch.delenv("ILLA_DEMO", raising=False)
+    monkeypatch.delenv("ILLA_LLM_URL", raising=False)
+    c = TestClient(create_app(MatterStore(), api_key=""))
+    assert c.get("/config").json()["model_mode"] == "none"
+    mid = c.post("/matters", json={"title": "t", "side": "defence"}).json()["id"]
+    assert c.post(f"/matters/{mid}/arguments", json={"issue": "bail"}).status_code == 503
