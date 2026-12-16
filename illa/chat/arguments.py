@@ -70,7 +70,8 @@ class ArgumentSession:
                           f"Issue: {issue}\n\nDraft the submissions for the {m['side']}.")
         self.store.set_state(matter_id, {"flow": "arguments", "stage": "awaiting_opponent_choice", "issue": issue,
                                          "own": own.text})
-        self.store.add_message(matter_id, "assistant", own.text + "\n\n" + ASK_OPPONENT, {"kind": "own", "ok": own.ok})
+        self.store.add_message(matter_id, "assistant", own.text, {"kind": "own", "ok": own.ok, "draft": asdict(own),
+                                                                    "question": ASK_OPPONENT})
         return Turn("awaiting_opponent_choice", [own], ASK_OPPONENT)
 
     def reply(self, matter_id: str, text: str) -> Turn:
@@ -101,7 +102,7 @@ class ArgumentSession:
                                          "rebuttal": reb.text})
         self.store.add_note(matter_id, f"Arguments on '{st['issue']}': opponent's case was {source}; reply drafted.")
         for d in drafts:
-            self.store.add_message(matter_id, "assistant", d.text, {"kind": d.kind, "ok": d.ok})
+            self.store.add_message(matter_id, "assistant", d.text, {"kind": d.kind, "ok": d.ok, "draft": asdict(d)})
         return Turn("done", drafts)
 
     # ---- internals -----------------------------------------------------
