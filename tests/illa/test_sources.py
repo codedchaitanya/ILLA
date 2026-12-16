@@ -79,3 +79,22 @@ def test_india_code_parser():
     assert s103.chapter == "VI"
     recs = to_section_versions(act, date(2024, 7, 1), "https://www.indiacode.nic.in/x")
     assert recs[0]["source"].source == "india_code"
+
+
+def test_metadata_join_and_dates():
+    meta = {"2023_16_872_887": {"title": "X versus Y"}}
+    assert aws.metadata_for(meta, "2023_16_872_887_EN")["title"] == "X versus Y"
+    assert aws.normalise_date("30-11-2023") == "2023-11-30"
+    assert aws.normalise_date(None) is None
+
+
+def test_scr_cleaning():
+    from illa.sources.cleaning import paragraphs, split_scr
+
+    text = ("A\nB\n312\nSUPREME COURT REPORTS\n[2023] 2 S.C.R.\nX v. Y\nInsurance – Held: claim was late.\n"
+            "Appearances:\nA, Adv. for the Appellant.\nJUDGMENT\nKAUL, J.\n1. Leave granted.\n2. The facts are short.\n"
+            "3. More.\n4. More.\n5. Appeal allowed.\n")
+    scr = split_scr(text)
+    assert scr.has_headnote and "Held" in scr.headnote and "SUPREME COURT REPORTS" not in scr.headnote
+    assert scr.body.startswith("KAUL, J.")
+    assert len(paragraphs(scr.body)) == 6

@@ -50,7 +50,7 @@ def fetch_sc(years: list[int], limit: int, work: Path, out: Path) -> None:
             url = aws.sc_tar_url(year, part=part)
             tar = aws.download(url, ydir / part, s)
             for pdf in aws.safe_extract_pdfs(tar, ydir / "pdf", limit=left):
-                records.append(redact_record(aws.build_record(pdf, "SC", "aws_sc_judgments", url, meta.get(pdf.stem))))
+                records.append(redact_record(aws.build_record(pdf, "SC", "aws_sc_judgments", url, aws.metadata_for(meta, pdf.stem))))
                 left -= 1
         n = aws.write_jsonl(records, out / "sc" / f"{year}.jsonl")
         print(f"SC {year}: wrote {n} judgments")

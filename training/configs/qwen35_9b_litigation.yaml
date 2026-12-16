@@ -1,0 +1,42 @@
+# QLoRA config for the "Indian litigation" adapter on the 9B base.
+# The task adapters (arguments, hearing) reuse this file with a different
+# `adapter`, `data_dir` and `output_dir`, and start from the merged litigation model.
+
+adapter: litigation
+# Confirm the exact Hugging Face repo id before the first run.
+base_model: Qwen/Qwen3.5-9B
+data_dir: data/sft/litigation        # train.jsonl + validation.jsonl from scripts/build_training_data.py
+output_dir: adapters/qwen35-9b/litigation
+
+max_seq_length: 8192
+assistant_only_loss: true            # loss on the answer, never on the prompt
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05
+  # Attention and MLP projections. For the 35B-A3B (MoE) model use attention only:
+  # [q_proj, k_proj, v_proj, o_proj]
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+quantization:
+  load_in_4bit: true
+  quant_type: nf4
+  double_quant: true
+  compute_dtype: bfloat16
+
+train:
+  epochs: 2
+  learning_rate: 1.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  batch_size: 1
+  grad_accum: 16
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  logging_steps: 10
+  eval_steps: 200
+  save_steps: 200
+  save_total_limit: 3
+  seed: 13
+  gradient_checkpointing: true

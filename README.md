@@ -10,12 +10,12 @@ come from the evaluation harness in this repository, with its config and predict
 
 | Part | State |
 |---|---|
-| Data pipelines (AWS Open Data court judgments, India Code statutes) | Built, offline-tested; downloads need network access |
+| Data pipelines (AWS Open Data court judgments, India Code statutes) | Built; judgment pipeline checked on real Supreme Court files |
 | Point-in-time statute store, IPC/CrPC/IEA → BNS/BNSS/BSA mapping, date rules | Built; mapping is a seed until checked against the official MHA tables |
 | Victim-name redaction (BNS s.72 / POCSO s.23) | Built, rule-based |
 | Citation parser and verifier (grounding, statutes, cases, support) | Built; case index and support model plug in later |
 | Evaluation harness (BhashaBench-Legal runner, ILLA-Bench argument builder, contamination check, metrics) | Built; baselines wait for a GPU |
-| Model training (Qwen3.5 9B, then Qwen3.5 35B-A3B; one litigation adapter + task adapters) | Next |
+| Training data builders and QLoRA trainer (one litigation adapter + argument and hearing task adapters) | Built, dry-run tested; real runs wait for a GPU |
 | Serving (vLLM multi-LoRA), matter workspace, case memory | Next; `api/`, `core/` and `ui/` are the legacy prototype |
 
 ## Layout
@@ -25,6 +25,7 @@ illa/                    new core library
   provenance.py          source + licence tag carried by every record; unknown sources are rejected
   sources/
     aws_judgments.py     Supreme Court and High Court judgments from AWS Open Data (CC-BY-4.0)
+    cleaning.py          strips report page furniture; separates headnote from judgment body
     india_code.py        section parser for Act text from India Code
   law/
     models.py            Act, SectionVersion (valid_from / valid_to), JudicialEvent
@@ -41,11 +42,18 @@ illa/                    new core library
     contamination.py     n-gram train/eval overlap filter
     metrics.py           letter extraction, field F1, ROUGE-L, token F1
   taxonomy/              practice areas (bail, s.138, MACT, consumer, writs, ...) and a keyword tagger
+  training/
+    schema.py            chat-format examples; each task maps to one adapter
+    prompts.py           system prompts shared by training and the product
+    builders/            examples from judgments, statutes, hearing orders and exam questions
+    mix.py               contamination filter, exam cap, train/validation split by judgment
+training/
+  train.py               QLoRA trainer (loss on answers only), with --dry-run
+  configs/               one YAML per run
 data/law/                acts, judicial events and the correspondence seed
 scripts/                 fetch_judgments, build_argument_bench, run_bhashabench, check_contamination
 tests/illa/              offline tests for everything above
 api/ core/ db/ ui/       legacy prototype, to be replaced by the serving revamp
-training/                legacy 12-domain trainer, to be replaced
 ```
 
 ## Data sources
@@ -72,11 +80,37 @@ python scripts/build_argument_bench.py data/corpus/sc/2023.jsonl
 python scripts/run_bhashabench.py --data bb_legal.jsonl --backend echo
 python scripts/run_bhashabench.py --hf --backend vllm --model <hf-model-id>
 
+# training files for one adapter, then check them without a GPU
+python scripts/build_training_data.py --adapter litigation --corpus data/corpus/sc/2023.jsonl \
+    --heldout data/bench/arguments.jsonl --out data/sft/litigation
+python training/train.py --config training/configs/qwen35_9b_litigation.yaml --dry-run
+
 # remove training rows that overlap any held-out set
 python scripts/check_contamination.py --train train.jsonl --eval bench.jsonl --out train.clean.jsonl
 ```
 
+## Training data
+
+Every target is text a court or the official reporter wrote; nothing is generated and nothing is a raw
+"continue the text" target.
+
+| Task | Input | Target | Adapter |
+|---|---|---|---|
+| summarise | judgment body | headnote of the official report | litigation |
+| court_reasoning | facts + both sides' submissions | the court's analysis | litigation |
+| statute_qa | provision and date | full provision text | litigation |
+| code_mapping | old-code section | new-code section (verified rows only) | litigation |
+| exam_mcq | question | explanation, then answer (capped at 8% of the mix) | litigation |
+| argue | facts + side | that side's recorded submissions | arguments |
+| rebut | facts + the other side's submissions | this side's submissions | arguments |
+| hearing_update | court order | structured JSON update | hearing |
+
 ## Known gaps
+
+- The argument splitter is rule-based. On a first sample of 40 Supreme Court judgments from 2023 it split 9
+  cleanly and skipped the rest. Items it produces are drafts for human review.
+- Hearing-update gold labels need advocates. The rule-based labeller only fills dates.
+- The base model id in `training/configs/` must be confirmed on Hugging Face before the first run.
 
 - The old → new code mapping in `data/law/correspondence_seed.csv` is hand-written and marked `verified=false`.
   It must be replaced with the official correspondence tables before release.
