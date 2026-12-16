@@ -4,10 +4,10 @@ Loads the benchmark (from the Hugging Face hub or a local JSONL/Parquet export),
 prompts a model, extracts the chosen letter and reports accuracy overall, per
 language and per subject domain.
 
-The column names below are defaults. Check them against the dataset card the
-first time the data is downloaded and override with ``ColumnMap`` if they differ.
-Only numbers produced by this runner, with the config saved next to them, are
-reported.
+The column names below match the dataset at revision ``HF_REVISION`` (checked on
+download, 2026-12-16). Override with ``ColumnMap`` if a later revision changes
+them. Only numbers produced by this runner, with the config saved next to them,
+are reported.
 """
 from __future__ import annotations
 
@@ -20,6 +20,10 @@ from illa.evals.metrics import extract_letter, grouped_accuracy
 from illa.evals.schema import MCQItem, MCQResult
 
 HF_DATASET = "bharatgenai/BhashaBench-Legal"
+HF_REVISION = "2e51d8ee7189d50f19d931223780789bbaf3f984"
+HF_CONFIGS = ("English", "Hindi")
+# The dataset stores ISO codes; reports use the names.
+LANGUAGE_NAMES = {"en": "English", "hi": "Hindi"}
 
 PROMPT = (
     "You are answering a multiple-choice question on Indian law.\n"
@@ -36,6 +40,7 @@ class ColumnMap:
     answer: str = "correct_answer"
     language: str = "language"
     domain: str = "subject_domain"
+    question_type: str = "question_type"
 
 
 def to_items(rows: Iterable[dict], cols: ColumnMap = ColumnMap(), source: str = HF_DATASET) -> list[MCQItem]:
@@ -56,12 +61,18 @@ def to_items(rows: Iterable[dict], cols: ColumnMap = ColumnMap(), source: str = 
                 question=str(r[cols.question]),
                 options=opts,
                 answer=ans.upper(),
-                language=str(r.get(cols.language, "English")),
+                language=language_name(r.get(cols.language, "English")),
                 domain=str(r.get(cols.domain, "unknown")),
+                question_type=str(r.get(cols.question_type) or "MCQ"),
                 source=source,
             )
         )
     return items
+
+
+def language_name(code) -> str:
+    code = str(code or "English")
+    return LANGUAGE_NAMES.get(code.lower(), code)
 
 
 def load_local(path: str | Path) -> list[dict]:
@@ -73,11 +84,15 @@ def load_local(path: str | Path) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def load_hf(split: str = "test", config: str | None = None) -> list[dict]:  # pragma: no cover - network
+def load_hf(split: str = "test", configs: Iterable[str] = HF_CONFIGS,
+            revision: str = HF_REVISION) -> list[dict]:  # pragma: no cover - network
+    """Gated dataset: needs HF_TOKEN and the terms accepted on the dataset page."""
     from datasets import load_dataset
 
-    ds = load_dataset(HF_DATASET, config, split=split)
-    return [dict(r) for r in ds]
+    rows: list[dict] = []
+    for config in configs:
+        rows.extend(dict(r) for r in load_dataset(HF_DATASET, config, split=split, revision=revision))
+    return rows
 
 
 def format_prompt(item: MCQItem) -> str:
@@ -161,6 +176,7 @@ class RunReport:
     unparsed: int
     by_language: dict = field(default_factory=dict)
     by_domain: dict = field(default_factory=dict)
+    by_question_type: dict = field(default_factory=dict)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, ensure_ascii=False)
@@ -174,7 +190,8 @@ def run(items: list[MCQItem], backend: Backend, batch_size: int = 64) -> tuple[R
         for it, out in zip(batch, outs):
             pred = extract_letter(out, "".join(it.options))
             results.append(MCQResult(id=it.id, predicted=pred, answer=it.answer, correct=pred == it.answer,
-                                     language=it.language, domain=it.domain, raw_output=out[:500]))
+                                     language=it.language, domain=it.domain,
+                                     question_type=it.question_type, raw_output=out[:500]))
     n = len(results)
     report = RunReport(
         backend=backend.name,
@@ -183,5 +200,6 @@ def run(items: list[MCQItem], backend: Backend, batch_size: int = 64) -> tuple[R
         unparsed=sum(r.predicted is None for r in results),
         by_language=grouped_accuracy((r.language, r.correct) for r in results),
         by_domain=grouped_accuracy((r.domain, r.correct) for r in results),
+        by_question_type=grouped_accuracy((r.question_type, r.correct) for r in results),
     )
     return report, results

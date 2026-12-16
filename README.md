@@ -61,7 +61,8 @@ training/
   train.py               QLoRA trainer (loss on answers only), with --dry-run
   configs/               one YAML per run
 data/law/                acts, judicial events and the correspondence seed
-scripts/                 fetch_judgments, build_argument_bench, run_bhashabench, check_contamination
+scripts/                 fetch_judgments, fetch_bhashabench, build_argument_bench, run_bhashabench,
+                         check_contamination
 tests/illa/              offline tests for everything above
 docker/                  API image, compose file and the vLLM launch script
 ```
@@ -102,8 +103,9 @@ python scripts/fetch_judgments.py --court sc --years 2023 --limit 200
 # draft argument items for ILLA-Bench (each needs a human check)
 python scripts/build_argument_bench.py data/corpus/sc/2023.jsonl
 
-# BhashaBench-Legal: a local export with the echo floor, or a model on a GPU box
-python scripts/run_bhashabench.py --data bb_legal.jsonl --backend echo
+# BhashaBench-Legal (gated: needs HF_TOKEN from an account that accepted the terms)
+python scripts/fetch_bhashabench.py
+python scripts/run_bhashabench.py --data data/bench/bhashabench/bhashabench_legal.jsonl --backend echo
 python scripts/run_bhashabench.py --hf --backend vllm --model <hf-model-id>
 
 # training files for one adapter, then check them without a GPU
@@ -141,7 +143,9 @@ Every target is text a court or the official reporter wrote; nothing is generate
 - The old → new code mapping in `data/law/correspondence_seed.csv` is hand-written and marked `verified=false`.
   It must be replaced with the official correspondence tables before release.
 - The judicial events in `data/law/events.jsonl` are seed entries to verify.
-- BhashaBench column names are defaults; check them against the dataset card on first download.
+- BhashaBench-Legal is pinned to one revision (24,365 items: 17,047 English, 7,318 Hindi). It repeats
+  itself: 1,362 items share a normalised question with another item, 533 of them with the same options too.
+  Reported accuracy counts every item as published.
 - Date rules for matters that straddle 1 July 2024 are flagged for review rather than decided.
 
 ---
