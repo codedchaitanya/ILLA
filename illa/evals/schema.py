@@ -15,6 +15,7 @@ class MCQItem(BaseModel):
     answer: str              # letter
     language: str = "English"
     domain: str = "unknown"
+    question_type: str = "MCQ"
     source: str = ""
 
 
@@ -25,6 +26,7 @@ class MCQResult(BaseModel):
     correct: bool
     language: str
     domain: str
+    question_type: str = "MCQ"
     raw_output: str = ""
 
 
