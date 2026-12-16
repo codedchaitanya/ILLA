@@ -16,7 +16,9 @@ come from the evaluation harness in this repository, with its config and predict
 | Citation parser and verifier (grounding, statutes, cases, support) | Built; case index and support model plug in later |
 | Evaluation harness (BhashaBench-Legal runner, ILLA-Bench argument builder, contamination check, metrics) | Built; baselines wait for a GPU |
 | Training data builders and QLoRA trainer (one litigation adapter + argument and hearing task adapters) | Built, dry-run tested; real runs wait for a GPU |
-| Serving (vLLM multi-LoRA), matter workspace, case memory | Next; `api/`, `core/` and `ui/` are the legacy prototype |
+| Matter workspace API, case index, case memory, argument chat, hearing log | Built; tested end to end with a stand-in model |
+| Model serving (vLLM multi-LoRA) | Client and launch script written; not yet run on a GPU |
+| Web front end | Next |
 
 ## Layout
 
@@ -42,6 +44,14 @@ illa/                    new core library
     contamination.py     n-gram train/eval overlap filter
     metrics.py           letter extraction, field F1, ROUGE-L, token F1
   taxonomy/              practice areas (bail, s.138, MACT, consumer, writs, ...) and a keyword tagger
+  ingest/                case-file ingestion (text, redaction, paragraphs), map-reduce summary, OCR
+  retrieval/index.py     paragraph IDs, page tree, BM25 + embedding fusion, reranker hook
+  matter/                matter store (SQLite) and the memory block that opens every prompt
+  chat/
+    arguments.py         interactive argument flow: own side, optional opponent, reply
+    hearing.py           court order -> hearing log entry, dates cross-checked by rule
+  serving/client.py      vLLM client; one task adapter per request
+  api/app.py             HTTP API over all of the above
   training/
     schema.py            chat-format examples; each task maps to one adapter
     prompts.py           system prompts shared by training and the product
@@ -53,7 +63,7 @@ training/
 data/law/                acts, judicial events and the correspondence seed
 scripts/                 fetch_judgments, build_argument_bench, run_bhashabench, check_contamination
 tests/illa/              offline tests for everything above
-api/ core/ db/ ui/       legacy prototype, to be replaced by the serving revamp
+docker/                  API image, compose file and the vLLM launch script
 ```
 
 ## Data sources
@@ -64,11 +74,27 @@ api/ core/ db/ ui/       legacy prototype, to be replaced by the serving revamp
 - **Statutes:** India Code and the Gazette of India.
 - Every record carries a `provenance` block (source, licence, attribution, URL, retrieval time).
 
+## How a matter works
+
+1. Create a matter with the side you act for, the court and the key dates.
+2. Upload the case file. It is split into paragraphs with IDs like `d_ab12:p3:2` (document, page, paragraph),
+   indexed at once and summarised in the background. Sexual-offence files are redacted first.
+3. Ask for arguments on an issue. ILLA drafts your side from retrieved passages and cites them as `[cite:ID]`.
+   It then asks whether to draft the other side's arguments or take them from you, and drafts the reply.
+4. Every draft comes back with citation findings: passages it cited that were not retrieved, provisions not in
+   force on the offence date, provisions struck down, and old-code sections with their new-code counterparts.
+5. Paste an order to log a hearing. Dates are cross-checked against the order text.
+6. Each prompt opens with the matter's memory: profile, applicable codes, hearing log, notes and documents.
+
 ## Running
 
 ```bash
-pip install -r requirements.txt pytest
+pip install -r requirements-api.txt pytest
 pytest tests/illa -q
+
+# API (needs a model server for drafting; upload and search work without one)
+cp .env.example .env
+ILLA_LLM_URL=http://gpu-host:8000/v1 uvicorn illa.api.app:app --port 8080
 
 # sample 200 Supreme Court judgments from 2023 (needs access to *.amazonaws.com)
 python scripts/fetch_judgments.py --court sc --years 2023 --limit 200
