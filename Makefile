@@ -10,10 +10,10 @@ install:
 	uv pip install -r requirements.txt
 
 install-dev:
-	uv pip install -r requirements.txt pytest pytest-asyncio pytest-mock
+	uv pip install -r requirements-api.txt pytest
 
 test:
-	source .venv/bin/activate && pytest tests/illa tests/unit/ -v
+	source .venv/bin/activate && pytest tests/illa -v
 
 test-all:
 	source .venv/bin/activate && pytest tests/ -v
