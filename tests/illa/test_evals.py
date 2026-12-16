@@ -106,3 +106,13 @@ def test_contamination_tiny_items_need_exact_match():
     train = [("t1", "Define tort"), ("t2", "Students often ask us to define tort in one line.")]
     clean, hits = filter_contaminated(train, [("e1", "Define tort.")])
     assert clean == ["t2"] and [h.train_id for h in hits] == ["t1"]
+
+
+def test_short_questions_ignored_inside_long_documents():
+    from illa.evals.contamination import ContaminationIndex
+
+    idx = ContaminationIndex()
+    idx.add_eval([("e1", "Section 34 of the Indian Penal Code, 1860")])
+    judgment = "The accused were convicted under Section 34 of the Indian Penal Code, 1860. " + "word " * 400
+    assert idx.check("j1", judgment) == []
+    assert idx.check("q1", "Explain Section 34 of the Indian Penal Code, 1860 with an example.")
