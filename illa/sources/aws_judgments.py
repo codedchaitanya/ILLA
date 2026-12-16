@@ -17,6 +17,7 @@ with the text layer extracted and a provenance tag.
 from __future__ import annotations
 
 import json
+import re
 import logging
 import tarfile
 import xml.etree.ElementTree as ET
@@ -193,13 +194,32 @@ def build_record(
         "title": meta.get("title"),
         "cnr": meta.get("cnr"),
         "citation": meta.get("citation"),
-        "decision_date": str(meta["decision_date"]) if meta.get("decision_date") else None,
+        "decision_date": normalise_date(meta.get("decision_date")),
+        "neutral_citation": meta.get("case_id"),
+        "disposal": meta.get("disposal_nature"),
         "judges": meta.get("judge"),
         "language": meta.get("language", "english"),
         "pages": extracted.pages,
         "needs_ocr": extracted.needs_ocr,
         "provenance": Provenance.for_source(source, url=url).model_dump(),
     }
+
+
+def normalise_date(value) -> str | None:
+    """'30-11-2023' or '2023-11-30...' -> '2023-11-30'."""
+    if not value:
+        return None
+    text = str(value)
+    m = re.match(r"(\d{2})-(\d{2})-(\d{4})", text)
+    if m:
+        return f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+    m = re.match(r"\d{4}-\d{2}-\d{2}", text)
+    return m.group(0) if m else None
+
+
+def metadata_for(meta: dict[str, dict], pdf_stem: str) -> dict | None:
+    """Metadata rows are keyed without the language suffix ('2023_16_872_887_EN' -> '2023_16_872_887')."""
+    return meta.get(pdf_stem) or meta.get(re.sub(r"_[A-Z]{2,3}$", "", pdf_stem))
 
 
 def load_sc_metadata(parquet_path: Path) -> dict[str, dict]:
