@@ -50,11 +50,17 @@ class ContaminationIndex:
     length, so a training passage that quotes the question is still caught.
     Items under ``min_short`` tokens match only a training text that is
     identical after normalisation, since a 3-word phrase says nothing.
+
+    Short items are only looked for in training texts of at most
+    ``short_context`` tokens (exam questions, flashcards). In a long judgment a
+    short question such as "Section 34 of the Indian Penal Code, 1860" is just a
+    citation, and matching it would drop the judgment for nothing.
     """
 
-    def __init__(self, n: int = 13, min_short: int = 6):
+    def __init__(self, n: int = 13, min_short: int = 6, short_context: int = 300):
         self.n = n
         self.min_short = min_short
+        self.short_context = short_context
         self._index: dict[str, set[str]] = {}
         self._sizes: dict[str, int] = {}
         self._lengths: set[int] = set()
@@ -83,6 +89,8 @@ class ContaminationIndex:
             counts[eid] = 1
         grams: set[str] = set()
         for k in self._lengths:
+            if k < self.n and len(toks) > self.short_context:
+                continue
             grams.update(_h(" ".join(toks[i:i + k])) for i in range(len(toks) - k + 1))
         for g in grams:
             for eid in self._index.get(g, ()):
