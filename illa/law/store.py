@@ -48,13 +48,20 @@ class StatuteStore:
         self._events[(self.resolve_act(e.act), e.section.upper())].append(e)
 
     @classmethod
-    def from_dir(cls, path: str | Path) -> "StatuteStore":
-        """Load ``acts.jsonl``, ``sections.jsonl`` and ``events.jsonl`` if present."""
+    def from_dir(cls, path: str | Path, sections: bool = True) -> "StatuteStore":
+        """Load ``acts.jsonl``, ``sections.jsonl`` and ``events.jsonl`` if present.
+
+        ``sections=False`` loads only the Acts and judicial events, for tests
+        that add their own section versions.
+        """
         path = Path(path)
         store = cls()
-        for name, adder in (("acts", lambda d: store.add_act(Act(**d))),
-                            ("sections", store.add_version),
-                            ("events", store.add_event)):
+        loaders = [("acts", lambda d: store.add_act(Act(**d))),
+                   ("sections", store.add_version),
+                   ("events", store.add_event)]
+        for name, adder in loaders:
+            if name == "sections" and not sections:
+                continue
             f = path / f"{name}.jsonl"
             if f.exists():
                 for line in f.read_text(encoding="utf-8").splitlines():

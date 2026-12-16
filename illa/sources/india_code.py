@@ -17,10 +17,43 @@ from typing import Iterator
 
 from illa.provenance import Provenance
 
-# "302. Punishment for murder.—Whoever ..." and variants with en/em dashes or "-".
+# "302. Punishment for murder.—Whoever ..." and variants with en/em dashes or
+# ".-". A long title can wrap over up to three lines before the dash. A
+# section inserted by amendment may open with a bracket: "[31D. Saving ...—".
+_NUM = r"(?m)^[ \t]*\[?(?P<num>\d{1,3}[A-Z]{0,2})\.[ \t]*"
+_MARK = r"(?:⟦\d+\.\d+⟧)?"
 SECTION_HEADING = re.compile(
-    r"(?m)^\s*(?P<num>\d{1,3}[A-Z]{0,2})\.\s+(?P<title>[^\n]{3,200}?)\.?\s*[—–-]{1,2}\s*(?P<rest>.*)$"
+    _NUM + r"(?P<title>[^\n]{3,200}?(?:(?<![.\]])\n[^\n]{1,160}?){0,2})"
+    r"(?:\.?[ \t]*[—–]{1,2}|\.[ \t]*-{1,2})[ \t]*(?P<rest>.*)$"
 )
+# Omitted or repealed sections keep their number with the old heading in
+# brackets: "13. [Definition of “Queen”.] Omitted by the A. O. 1950.",
+# "2A. ⟦33.3⟧[[Sikkim to be associated with the Union.] Omitted by ...",
+# or just "[238. Omitted.]".
+OMITTED_HEADING = re.compile(
+    _NUM + _MARK + r"\[{1,2}(?P<title>[^\]\n—–]{3,200}(?:\n[^\]\n—–]{1,200})?)\][ \t]*\.?(?P<rest>.*)$"
+)
+OMITTED_BARE = re.compile(_NUM + r"(?P<title>Omitted|Repealed)\.?\][ \t]*\.?(?P<rest>.*)$")
+
+
+@dataclass
+class _Heading:
+    num: str
+    title: str
+    rest: str
+    start: int
+    end: int
+
+    def group(self, name: str) -> str:
+        return getattr(self, name)
+
+
+def _headings(text: str) -> list[_Heading]:
+    found = {}
+    for rx in (OMITTED_BARE, OMITTED_HEADING, SECTION_HEADING):
+        for m in rx.finditer(text):
+            found.setdefault(m.start(), _Heading(m.group("num"), m.group("title"), m.group("rest"), m.start(), m.end()))
+    return [found[k] for k in sorted(found)]
 CHAPTER_HEADING = re.compile(r"(?m)^\s*CHAPTER\s+(?P<num>[IVXLC]+[A-Z]?)\s*$")
 
 
@@ -30,6 +63,7 @@ class ParsedSection:
     title: str
     text: str
     chapter: str | None = None
+    start: int = -1  # offset of the heading in the parsed text
 
 
 @dataclass
@@ -53,38 +87,63 @@ def iter_sections(text: str) -> Iterator[ParsedSection]:
     """Split the body text of an Act into sections.
 
     The text before the first section heading (long title, preamble, table of
-    contents) is skipped. A heading is accepted only if its number is not
-    smaller than the previous one, which drops matches from the table of
-    contents and cross-references that happen to start a line.
+    contents) is skipped. Section numbers must rise through the Act, so the
+    headings kept are the longest strictly increasing run of numbers. This
+    drops matches from the table of contents and from cross-references or
+    footnotes that happen to start a line, even when one of them carries a
+    large number (a greedy "not smaller than the previous" rule would let a
+    stray "468." early on swallow every later section).
     """
     chapters = _chapters(text)
-    matches = list(SECTION_HEADING.finditer(text))
-    # The arrangement-of-sections table repeats the headings; real section
-    # bodies start at the last occurrence of section "1." heading.
-    starts = [i for i, m in enumerate(matches) if m.group("num") == "1"]
-    if starts:
-        matches = matches[starts[-1]:]
-    prev_key: tuple[int, str] | None = None
-    accepted: list[re.Match[str]] = []
-    for m in matches:
-        key = _num_key(m.group("num"))
-        if prev_key is not None and key < prev_key:
-            continue
-        accepted.append(m)
-        prev_key = key
+    matches = _headings(text)
+    # The arrangement-of-sections table can repeat the headings, so try each
+    # "1." heading as the start and keep the longest run; on a tie the later
+    # start wins, because the bodies follow the table.
+    starts = [i for i, m in enumerate(matches) if m.group("num") == "1"] or [0]
+    accepted: list[_Heading] = []
+    for st in starts:
+        run = _longest_increasing(matches[st:])
+        if len(run) >= len(accepted):
+            accepted = run
     for i, m in enumerate(accepted):
-        end = accepted[i + 1].start() if i + 1 < len(accepted) else len(text)
-        body = (m.group("rest") + text[m.end():end]).strip()
+        end = accepted[i + 1].start if i + 1 < len(accepted) else len(text)
+        body = (m.group("rest") + text[m.end:end]).strip()
         chapter = None
         for pos, num in chapters:
-            if pos < m.start():
+            if pos < m.start:
                 chapter = num
         yield ParsedSection(
             number=m.group("num"),
-            title=m.group("title").strip().rstrip("."),
+            title=re.sub(r"\s+", " ", m.group("title")).strip().rstrip("."),
             text=_clean(body),
             chapter=chapter,
+            start=m.start,
         )
+
+
+def _longest_increasing(matches: list[_Heading]) -> list[_Heading]:
+    """Longest subsequence with strictly increasing section numbers (O(n log n))."""
+    import bisect
+
+    keys = [_num_key(m.group("num")) for m in matches]
+    tails: list[tuple[int, str]] = []
+    tail_idx: list[int] = []
+    prev: list[int] = [-1] * len(keys)
+    for i, k in enumerate(keys):
+        j = bisect.bisect_left(tails, k)
+        if j == len(tails):
+            tails.append(k)
+            tail_idx.append(i)
+        else:
+            tails[j] = k
+            tail_idx[j] = i
+        prev[i] = tail_idx[j - 1] if j else -1
+    out: list[int] = []
+    i = tail_idx[-1] if tail_idx else -1
+    while i != -1:
+        out.append(i)
+        i = prev[i]
+    return [matches[i] for i in reversed(out)]
 
 
 def _num_key(num: str) -> tuple[int, str]:
