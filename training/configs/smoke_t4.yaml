@@ -1,0 +1,39 @@
+# Smoke test for a free 16 GB GPU (Kaggle T4). It trains a few steps to prove that
+# the model loads, the data tokenises, the loss is finite and the adapter saves.
+# The adapter it produces is NOT a usable model and its output says nothing about quality.
+
+adapter: litigation
+base_model: Qwen/Qwen3.5-9B
+data_dir: data/sft/litigation
+output_dir: adapters/smoke/litigation
+
+max_seq_length: 2048
+max_example_chars: 5000              # drop examples that would not fit in max_seq_length
+assistant_only_loss: true
+
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+
+quantization:
+  load_in_4bit: true
+  quant_type: nf4
+  double_quant: true
+
+train:
+  epochs: 1
+  max_steps: 20                      # stops here regardless of epochs
+  learning_rate: 1.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.0
+  batch_size: 1
+  grad_accum: 2
+  logging_steps: 1
+  eval_steps: 10
+  save_steps: 20
+  save_total_limit: 1
+  seed: 13
+  precision: auto                    # a T4 has no native bf16, so this resolves to fp16
+  gradient_checkpointing: true

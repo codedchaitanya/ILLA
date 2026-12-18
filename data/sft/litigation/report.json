@@ -1,0 +1,25 @@
+{
+  "adapter": "litigation",
+  "seen": 4668,
+  "kept": 4642,
+  "dropped_contaminated": 0,
+  "dropped_exam_cap": 0,
+  "dropped_task_cap": 0,
+  "dropped_duplicate": 26,
+  "train": 4430,
+  "validation": 212,
+  "by_task": {
+    "statute_qa": 3367,
+    "code_mapping": 1260,
+    "summarise": 9,
+    "court_reasoning": 6
+  },
+  "by_practice_area": {
+    "untagged": 4629,
+    "writ_service": 5,
+    "matrimonial": 2,
+    "mact": 2,
+    "criminal_trial": 3,
+    "quashing": 1
+  }
+}

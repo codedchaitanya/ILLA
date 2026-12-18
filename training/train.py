@@ -7,6 +7,8 @@
 The data is chat-format JSONL (see illa/training/schema.py). The tokenizer's own
 chat template is applied and the loss is computed on assistant turns only.
 ``--dry-run`` checks the config and the data without a GPU or the model.
+``training/configs/smoke_t4.yaml`` is a short run for a free 16 GB GPU that only
+proves the pipeline works; see notebooks/kaggle_smoke_test.ipynb.
 The run directory gets the resolved config and the data report, so every
 adapter can be traced to the exact data and settings that produced it.
 """
@@ -38,6 +40,23 @@ def load_config(path: Path, overrides: dict | None = None) -> dict:
     return cfg
 
 
+def fits(example, max_chars: int | None) -> bool:
+    """True when the whole conversation is within ``max_example_chars``.
+
+    An example longer than the context window is cut from the end, which removes
+    the answer and leaves nothing to learn from, so such examples are dropped."""
+    return not max_chars or sum(len(m.content) for m in example.messages) <= max_chars
+
+
+def pick_precision(requested: str, bf16_native: bool) -> str:
+    """bf16 where the GPU supports it natively, fp16 otherwise (for example a T4)."""
+    if requested not in ("auto", "bf16", "fp16"):
+        raise ValueError(f"precision must be auto, bf16 or fp16, not {requested!r}")
+    if requested == "auto":
+        return "bf16" if bf16_native else "fp16"
+    return requested
+
+
 def check_data(cfg: dict) -> dict:
     """Validate the training files and return simple statistics."""
     data_dir = Path(cfg["data_dir"])
@@ -46,6 +65,9 @@ def check_data(cfg: dict) -> dict:
         raise FileNotFoundError(f"{train_path} not found. Run scripts/build_training_data.py first.")
     train = read_examples(train_path)
     val = read_examples(val_path) if val_path.exists() else []
+    limit = cfg.get("max_example_chars")
+    too_long = sum(not fits(e, limit) for e in train + val)
+    train, val = [e for e in train if fits(e, limit)], [e for e in val if fits(e, limit)]
     wrong = [e.id for e in train + val if e.adapter != cfg["adapter"]]
     if wrong:
         raise ValueError(f"{len(wrong)} examples belong to another adapter, e.g. {wrong[:3]}")
@@ -59,17 +81,35 @@ def check_data(cfg: dict) -> dict:
     for e in train:
         tasks[e.task] = tasks.get(e.task, 0) + 1
     return {"train": len(train), "validation": len(val), "tasks": tasks,
-            "median_chars": chars[len(chars) // 2], "max_chars": chars[-1]}
+            "median_chars": chars[len(chars) // 2], "max_chars": chars[-1],
+            "dropped_too_long": too_long}
+
+
+def load_model(name: str, **kwargs):  # pragma: no cover - needs the model
+    """Load the base model with the class its own config asks for.
+
+    Some bases (Qwen3.5 among them) ship with a vision encoder and are not
+    registered as plain causal LMs, so the class is taken from the config."""
+    try:
+        from trl.trainer.utils import create_model_from_path
+    except ImportError:
+        from transformers import AutoModelForCausalLM
+        return AutoModelForCausalLM.from_pretrained(name, **kwargs)
+    return create_model_from_path(name, **kwargs)
 
 
 def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
     import torch
     from datasets import load_dataset
     from peft import LoraConfig, prepare_model_for_kbit_training
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import AutoTokenizer, BitsAndBytesConfig
     from trl import SFTConfig, SFTTrainer
 
     q, lo, tr = cfg.get("quantization", {}), cfg["lora"], cfg["train"]
+    native = torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)
+    precision = pick_precision(tr.get("precision", "auto"), native)
+    dtype = torch.bfloat16 if precision == "bf16" else torch.float16
+    print(f"precision: {precision}")
     tok = AutoTokenizer.from_pretrained(cfg["base_model"])
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
@@ -77,9 +117,9 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
         load_in_4bit=q.get("load_in_4bit", True),
         bnb_4bit_quant_type=q.get("quant_type", "nf4"),
         bnb_4bit_use_double_quant=q.get("double_quant", True),
-        bnb_4bit_compute_dtype=getattr(torch, q.get("compute_dtype", "bfloat16")),
+        bnb_4bit_compute_dtype=dtype,
     )
-    model = AutoModelForCausalLM.from_pretrained(cfg["base_model"], quantization_config=bnb, device_map="auto")
+    model = load_model(cfg["base_model"], quantization_config=bnb, device_map="auto", dtype=dtype)
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=tr.get("gradient_checkpointing", True))
 
     files = {"train": str(Path(cfg["data_dir"]) / "train.jsonl")}
@@ -87,12 +127,18 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
     if val_path.exists() and val_path.stat().st_size:
         files["validation"] = str(val_path)
     ds = load_dataset("json", data_files=files).select_columns(["messages"])
+    limit = cfg.get("max_example_chars")
+    if limit:
+        ds = ds.filter(lambda row: sum(len(m["content"]) for m in row["messages"]) <= limit)
+    if "validation" in ds and not len(ds["validation"]):
+        del ds["validation"], files["validation"]
 
     args = SFTConfig(
         output_dir=cfg["output_dir"],
         max_length=cfg.get("max_seq_length", 8192),
         assistant_only_loss=cfg.get("assistant_only_loss", True),
         num_train_epochs=tr["epochs"],
+        max_steps=tr.get("max_steps", -1),
         learning_rate=float(tr["learning_rate"]),
         lr_scheduler_type=tr.get("lr_scheduler", "cosine"),
         warmup_ratio=tr.get("warmup_ratio", 0.03),
@@ -107,7 +153,8 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
         save_steps=tr.get("save_steps", 200),
         save_total_limit=tr.get("save_total_limit", 3),
         seed=tr.get("seed", 13),
-        bf16=True,
+        bf16=precision == "bf16",
+        fp16=precision == "fp16",
         optim="paged_adamw_8bit",
         report_to="none",
     )
