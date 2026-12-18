@@ -28,7 +28,7 @@ def main() -> None:
     seen = kept = 0
     with open(a.out, "w", encoding="utf-8") as fh:
         for path in a.inputs:
-            for line in path.read_text(encoding="utf-8").splitlines():
+            for line in path.read_text(encoding="utf-8").split("\n"):
                 if not line.strip() or kept >= a.max_items:
                     continue
                 rec = json.loads(line)

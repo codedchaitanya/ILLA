@@ -33,7 +33,7 @@ BHASHABENCH = Path("data/bench/bhashabench/bhashabench_legal.jsonl")
 
 def _chapters(law_dir: Path) -> dict[tuple[str, str], str]:
     out = {}
-    for line in (law_dir / "sections.jsonl").read_text(encoding="utf-8").splitlines():
+    for line in (law_dir / "sections.jsonl").read_text(encoding="utf-8").split("\n"):
         if line.strip():
             r = json.loads(line)
             if r.get("chapter"):
@@ -44,7 +44,7 @@ def _chapters(law_dir: Path) -> dict[tuple[str, str], str]:
 def _heldout(paths: list[Path]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     stems, full = [], []
     for p in paths:
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines()):
+        for i, line in enumerate(p.read_text(encoding="utf-8").split("\n")):
             if not line.strip():
                 continue
             r = json.loads(line)

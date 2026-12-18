@@ -50,7 +50,7 @@ SCHEDULE = re.compile(r"(?m)^[ \t]*(?:THE[ \t]+)?(?:[A-Z]+[ \t]+)?SCHEDULE\b")
 
 def load_acts() -> dict[str, Act]:
     acts = {}
-    for line in (LAW / "acts.jsonl").read_text(encoding="utf-8").splitlines():
+    for line in (LAW / "acts.jsonl").read_text(encoding="utf-8").split("\n"):
         if line.strip():
             a = Act(**json.loads(line))
             acts[a.id] = a
@@ -184,7 +184,7 @@ def merge_jsonl(path: Path, rows: list[dict], acts: set[str]) -> None:
     """Replace the rows for ``acts`` and keep the others."""
     kept = []
     if path.exists():
-        kept = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()
+        kept = [json.loads(l) for l in path.read_text(encoding="utf-8").split("\n")
                 if l.strip() and json.loads(l)["act"] not in acts]
     allrows = kept + rows
     allrows.sort(key=lambda r: (r["act"], num_key(r["section"]), r.get("valid_from", "")))

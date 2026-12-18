@@ -29,7 +29,7 @@ def _heldout(paths: list[Path]) -> list[tuple[str, str]]:
     keys = ["question", "facts", "reference_arguments", "court_analysis", "text"]
     out = []
     for p in paths:
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines()):
+        for i, line in enumerate(p.read_text(encoding="utf-8").split("\n")):
             if line.strip():
                 r = json.loads(line)
                 out.append((str(r.get("id", f"{p.name}:{i}")), " ".join(str(r[k]) for k in keys if r.get(k))))
@@ -59,7 +59,7 @@ def main() -> None:
 
     examples = []
     for path in a.corpus:
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8").split("\n"):
             if line.strip():
                 rec = json.loads(line)
                 rec.setdefault("practice_area", (tag("\n".join(rec.get("pages") or [])) or [None])[0])
