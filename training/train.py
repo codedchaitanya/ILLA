@@ -141,7 +141,8 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
         max_steps=tr.get("max_steps", -1),
         learning_rate=float(tr["learning_rate"]),
         lr_scheduler_type=tr.get("lr_scheduler", "cosine"),
-        warmup_ratio=tr.get("warmup_ratio", 0.03),
+        # transformers 5 dropped warmup_ratio; a float below 1 in warmup_steps is a ratio.
+        warmup_steps=tr.get("warmup_steps", float(tr.get("warmup_ratio", 0.03))),
         per_device_train_batch_size=tr.get("batch_size", 1),
         per_device_eval_batch_size=tr.get("batch_size", 1),
         gradient_accumulation_steps=tr.get("grad_accum", 16),
