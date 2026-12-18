@@ -146,6 +146,56 @@ class VLLMBackend:  # pragma: no cover - needs a GPU
         return [o.outputs[0].text for o in outs]
 
 
+class HFBackend:  # pragma: no cover - needs a GPU
+    """Plain transformers generation, 4-bit, with an optional PEFT adapter.
+
+    For GPUs where vLLM is not an option (for example a Kaggle T4). Greedy decoding
+    with thinking off, so base and adapter runs are directly comparable."""
+
+    def __init__(self, model: str, adapter: str | None = None, max_tokens: int = 16,
+                 batch_size: int = 16, load_in_4bit: bool = True):
+        import torch
+        from transformers import AutoTokenizer, BitsAndBytesConfig
+
+        from training.train import load_model
+
+        self.name = model + (f"+{adapter}" if adapter else "")
+        bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)
+        dtype = torch.bfloat16 if bf16 else torch.float16
+        kw = {"device_map": "auto", "dtype": dtype}
+        if load_in_4bit:
+            kw["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
+                bnb_4bit_compute_dtype=dtype)
+        self.tok = AutoTokenizer.from_pretrained(adapter or model)
+        self.tok.padding_side = "left"
+        if self.tok.pad_token is None:
+            self.tok.pad_token = self.tok.eos_token
+        self.model = load_model(model, **kw)
+        if adapter:
+            from peft import PeftModel
+            self.model = PeftModel.from_pretrained(self.model, adapter)
+        self.model.eval()
+        self.max_tokens, self.batch_size = max_tokens, batch_size
+
+    def generate(self, prompts: list[str]) -> list[str]:
+        import torch
+
+        out: list[str] = []
+        for i in range(0, len(prompts), self.batch_size):
+            chunk = [[{"role": "user", "content": p}] for p in prompts[i:i + self.batch_size]]
+            # enable_thinking is ignored by chat templates without a thinking mode.
+            enc = self.tok.apply_chat_template(chunk, add_generation_prompt=True, return_tensors="pt",
+                                               return_dict=True, padding=True, enable_thinking=False)
+            enc = enc.to(self.model.device)
+            with torch.no_grad():
+                gen = self.model.generate(**enc, max_new_tokens=self.max_tokens, do_sample=False,
+                                          pad_token_id=self.tok.pad_token_id)
+            n = enc["input_ids"].shape[1]
+            out += self.tok.batch_decode(gen[:, n:], skip_special_tokens=True)
+        return out
+
+
 class OpenAICompatBackend:  # pragma: no cover - network
     """Any OpenAI-compatible server, e.g. ``vllm serve`` on a GPU box."""
 

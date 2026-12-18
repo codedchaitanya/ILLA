@@ -1,0 +1,43 @@
+# Short-context run of the "Indian litigation" adapter on free Kaggle GPUs (T4 x2, 16 GB each).
+# A T4 fits about 2,048 tokens per example, so this run only covers short tasks: statute Q&A,
+# old-to-new section mapping, exam-style MCQs and the few judgment summaries that fit.
+# It checks the data mix and gives a first held-out comparison against the base model.
+# It is NOT the prototype model: that is trained fresh with qwen35_9b_litigation.yaml
+# (8,192 tokens, bf16) on a larger GPU, on the full mix including these examples.
+
+adapter: litigation
+base_model: Qwen/Qwen3.5-9B
+data_dir: data/sft/litigation
+output_dir: adapters/kaggle-short/litigation
+
+max_seq_length: 2048
+max_example_chars: 6000              # drop examples that would not fit in max_seq_length
+assistant_only_loss: true
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+quantization:
+  load_in_4bit: true
+  quant_type: nf4
+  double_quant: true
+
+train:
+  epochs: 1
+  learning_rate: 1.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  batch_size: 1
+  grad_accum: 16
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  logging_steps: 10
+  eval_steps: 100
+  save_steps: 100
+  save_total_limit: 2
+  seed: 13
+  precision: auto                    # fp16 on a T4
+  gradient_checkpointing: true

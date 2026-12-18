@@ -79,4 +79,5 @@ def write_examples(examples: Iterable[ChatExample], path: str | Path) -> int:
 
 
 def read_examples(path: str | Path) -> list[ChatExample]:
-    return [ChatExample(**json.loads(l)) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    # split("\n"), not splitlines(): judgment text can hold U+2028 and other line breaks inside strings
+    return [ChatExample(**json.loads(l)) for l in Path(path).read_text(encoding="utf-8").split("\n") if l.strip()]

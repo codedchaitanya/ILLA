@@ -19,7 +19,7 @@ from illa.evals.contamination import filter_contaminated  # noqa: E402
 
 
 def _rows(path: Path, keys: list[str]):
-    for i, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
+    for i, line in enumerate(path.read_text(encoding="utf-8").split("\n")):
         if not line.strip():
             continue
         r = json.loads(line)
