@@ -121,6 +121,12 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
     )
     model = load_model(cfg["base_model"], quantization_config=bnb, device_map="auto", dtype=dtype)
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=tr.get("gradient_checkpointing", True))
+    # trl computes the loss with a Triton kernel next to the LM head. Triton launches on the
+    # current CUDA device, so when device_map splits the model over several GPUs (Kaggle T4 x2)
+    # the head's GPU must be the current one, or the kernel fails with "cpu tensor?".
+    head = model.get_output_embeddings()
+    if head is not None and head.weight.device.type == "cuda":
+        torch.cuda.set_device(head.weight.device)
 
     files = {"train": str(Path(cfg["data_dir"]) / "train.jsonl")}
     val_path = Path(cfg["data_dir"]) / "validation.jsonl"
