@@ -109,3 +109,34 @@ def test_trainer_dry_run_checks(tmp_path):
     write_examples(exs, tmp_path / "train.jsonl")
     with pytest.raises(ValueError):
         mod.check_data(cfg)
+
+
+def test_smoke_config_and_helpers():
+    import pytest
+
+    from illa.training.schema import ChatExample, Message
+    from training.train import fits, load_config, pick_precision
+
+    cfg = load_config(Path("training/configs/smoke_t4.yaml"))
+    assert cfg["train"]["max_steps"] > 0 and cfg["max_example_chars"]
+
+    assert pick_precision("auto", bf16_native=False) == "fp16"
+    assert pick_precision("auto", bf16_native=True) == "bf16"
+    assert pick_precision("fp16", bf16_native=True) == "fp16"
+    with pytest.raises(ValueError):
+        pick_precision("fp8", bf16_native=True)
+
+    ex = ChatExample(id="a", task="statute_qa", group="g",
+                     messages=[Message(role="user", content="x" * 60),
+                               Message(role="assistant", content="y" * 60)])
+    assert fits(ex, None) and fits(ex, 200) and not fits(ex, 100)
+
+
+def test_smoke_notebook_is_valid_and_calls_existing_files():
+    import json
+    import re
+
+    nb = json.loads(Path("notebooks/kaggle_smoke_test.ipynb").read_text())
+    src = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    for path in set(re.findall(r"(?:scripts|training)/[\w/]+\.(?:py|yaml)", src)):
+        assert Path(path).exists(), path

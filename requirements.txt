@@ -3,9 +3,9 @@
 
 # Training and evaluation (GPU machine)
 torch>=2.4.0
-transformers>=4.46.0
+transformers>=4.56.2    # Qwen3.5 needs a recent release; upgrade if the model fails to load
 peft>=0.13.0
-trl>=0.20.0
+trl>=1.20.0             # ships the Qwen3.5 training chat template for assistant-only loss
 accelerate>=0.34.0
 bitsandbytes>=0.42.0
 datasets>=2.18.0

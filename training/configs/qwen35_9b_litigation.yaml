@@ -3,7 +3,6 @@
 # `adapter`, `data_dir` and `output_dir`, and start from the merged litigation model.
 
 adapter: litigation
-# Confirm the exact Hugging Face repo id before the first run.
 base_model: Qwen/Qwen3.5-9B
 data_dir: data/sft/litigation        # train.jsonl + validation.jsonl from scripts/build_training_data.py
 output_dir: adapters/qwen35-9b/litigation
@@ -23,7 +22,6 @@ quantization:
   load_in_4bit: true
   quant_type: nf4
   double_quant: true
-  compute_dtype: bfloat16
 
 train:
   epochs: 2
@@ -39,4 +37,5 @@ train:
   save_steps: 200
   save_total_limit: 3
   seed: 13
+  precision: auto                    # bf16 where the GPU has it, fp16 otherwise
   gradient_checkpointing: true

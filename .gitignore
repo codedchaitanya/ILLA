@@ -37,3 +37,4 @@ data/corpus/
 data/bench/*_draft.jsonl
 data/bench/bhashabench/
 results/
+data/sft/

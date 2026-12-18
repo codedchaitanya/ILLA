@@ -204,3 +204,10 @@ AIBE XVI, 54% of AIBE XVII, 45% of AIBE XVIII, 54% of AIBE XIX and 58% of CLAT 2
 
 **Chaitanya Roy** · [GitHub](https://github.com/codedchaitanya) ·
 [LinkedIn](https://www.linkedin.com/in/chaitanya-roy-a8b756257/)
+
+## Smoke test on a free GPU
+
+`notebooks/kaggle_smoke_test.ipynb` runs the whole training path on a free Kaggle T4: it fetches 20 judgments, builds the
+training file, trains 20 steps with `training/configs/smoke_t4.yaml`, saves the adapter and generates one answer with
+`training/try_adapter.py`. It proves the pipeline works before paid GPU time is used. The adapter it produces is not a
+usable model and its output is not a quality result.
