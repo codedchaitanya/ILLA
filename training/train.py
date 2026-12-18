@@ -121,6 +121,18 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
     )
     model = load_model(cfg["base_model"], quantization_config=bnb, device_map="auto", dtype=dtype)
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=tr.get("gradient_checkpointing", True))
+    # trl computes the loss with a Triton kernel on the LM head's GPU and returns it there.
+    # When device_map splits the model over several GPUs (Kaggle T4 x2) the head lands on the
+    # last GPU, but Triton launches on the current device and the Trainer expects the loss on
+    # the first one, so the head is moved to the GPU of the input embeddings. trl moves the
+    # hidden states to the head itself, so the head's accelerate hook is no longer needed.
+    head, embed = model.get_output_embeddings(), model.get_input_embeddings()
+    if head is not None and head.weight.device.type == "cuda" and head.weight.device != embed.weight.device:
+        from accelerate.hooks import remove_hook_from_module
+        remove_hook_from_module(head)
+        head.to(embed.weight.device)
+    print(f"LM head on {head.weight.device if head is not None else None}; "
+          f"GPUs used: {sorted(set(str(p.device) for p in model.parameters()))}")
 
     files = {"train": str(Path(cfg["data_dir"]) / "train.jsonl")}
     val_path = Path(cfg["data_dir"]) / "validation.jsonl"
@@ -141,7 +153,8 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
         max_steps=tr.get("max_steps", -1),
         learning_rate=float(tr["learning_rate"]),
         lr_scheduler_type=tr.get("lr_scheduler", "cosine"),
-        warmup_ratio=tr.get("warmup_ratio", 0.03),
+        # transformers 5 dropped warmup_ratio; a float below 1 in warmup_steps is a ratio.
+        warmup_steps=tr.get("warmup_steps", float(tr.get("warmup_ratio", 0.03))),
         per_device_train_batch_size=tr.get("batch_size", 1),
         per_device_eval_batch_size=tr.get("batch_size", 1),
         gradient_accumulation_steps=tr.get("grad_accum", 16),
