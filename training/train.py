@@ -121,15 +121,18 @@ def train(cfg: dict) -> None:  # pragma: no cover - needs a GPU
     )
     model = load_model(cfg["base_model"], quantization_config=bnb, device_map="auto", dtype=dtype)
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=tr.get("gradient_checkpointing", True))
-    # trl computes the loss with a Triton kernel next to the LM head. Triton launches on the
-    # current CUDA device, so when device_map splits the model over several GPUs (Kaggle T4 x2)
-    # the head's GPU must be the current one, or the kernel fails with "cpu tensor?".
-    # The trainer resets the current device when it starts, so this is set on every forward.
-    head = model.get_output_embeddings()
-    if head is not None and head.weight.device.type == "cuda":
-        head_device = head.weight.device
-        print(f"LM head on {head_device}; GPUs used: {sorted(set(str(p.device) for p in model.parameters()))}")
-        model.register_forward_pre_hook(lambda module, args: torch.cuda.set_device(head_device))
+    # trl computes the loss with a Triton kernel on the LM head's GPU and returns it there.
+    # When device_map splits the model over several GPUs (Kaggle T4 x2) the head lands on the
+    # last GPU, but Triton launches on the current device and the Trainer expects the loss on
+    # the first one, so the head is moved to the GPU of the input embeddings. trl moves the
+    # hidden states to the head itself, so the head's accelerate hook is no longer needed.
+    head, embed = model.get_output_embeddings(), model.get_input_embeddings()
+    if head is not None and head.weight.device.type == "cuda" and head.weight.device != embed.weight.device:
+        from accelerate.hooks import remove_hook_from_module
+        remove_hook_from_module(head)
+        head.to(embed.weight.device)
+    print(f"LM head on {head.weight.device if head is not None else None}; "
+          f"GPUs used: {sorted(set(str(p.device) for p in model.parameters()))}")
 
     files = {"train": str(Path(cfg["data_dir"]) / "train.jsonl")}
     val_path = Path(cfg["data_dir"]) / "validation.jsonl"
